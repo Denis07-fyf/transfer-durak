@@ -3,6 +3,10 @@ package ru.vsu.durak.ui;
 import ru.vsu.durak.model.*;
 
 import javax.swing.JFrame;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JTextField;
+import javax.swing.JCheckBox;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.Timer;
@@ -16,7 +20,10 @@ import java.util.List;
 /** Простой графический интерфейс. Правила игры остаются в GameEngine. */
 public class GameWindow extends JFrame {
     private static final int HUMAN = 0;
-    private static final int BOT = 1;
+    private int playerCount = 2;
+    private boolean watching = true;
+    private boolean paused;
+    private boolean revealHands = true;
     private GameState state;
     private GameEngine engine;
     private final BotStrategy bot = new TransferBot();
@@ -39,7 +46,7 @@ public class GameWindow extends JFrame {
     public GameWindow() {
         super("Переводной дурак");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(980, 700));
+        setMinimumSize(new Dimension(1100, 740));
         setSize(1250, 860);
         setLocationRelativeTo(null);
         setContentPane(board);
@@ -52,8 +59,9 @@ public class GameWindow extends JFrame {
                 ((Timer) e.getSource()).stop();
             }
         });
-        botTimer = new Timer(520, e -> {
+        botTimer = new Timer(720, e -> {
             try {
+                if (!flying.isEmpty()) return;
                 boolean again = botStep();
                 board.repaint();
                 if (!again) {
@@ -67,14 +75,59 @@ public class GameWindow extends JFrame {
                 board.repaint();
             }
         });
+        if (!chooseSettings()) { dispose(); return; }
         newGame();
+    }
+
+    /** Проверяет, была ли начата партия в стартовом меню. */
+    public boolean hasGame() { return state != null; }
+
+    private boolean chooseSettings() {
+        JComboBox<String> mode = new JComboBox<>(new String[]{"Наблюдение за ботами", "Человек против ботов"});
+        mode.setSelectedIndex(watching ? 0 : 1);
+        JComboBox<Integer> count = new JComboBox<>(new Integer[]{2, 3, 4});
+        count.setSelectedItem(playerCount);
+        JTextField seedField = new JTextField(Long.toString(seed));
+        JCheckBox reveal = new JCheckBox("Показывать карты ботов при наблюдении", revealHands);
+        JPanel menu = new JPanel(new GridLayout(0, 1, 6, 6));
+        menu.add(new JLabel("Режим игры")); menu.add(mode);
+        menu.add(new JLabel("Количество игроков")); menu.add(count);
+        menu.add(new JLabel("Seed (начальное число)")); menu.add(seedField); menu.add(reveal);
+        while (true) {
+            if (JOptionPane.showConfirmDialog(this, menu, "Новая партия",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return false;
+            try {
+                seed = Long.parseLong(seedField.getText().trim());
+                watching = mode.getSelectedIndex() == 0;
+                playerCount = (Integer) count.getSelectedItem();
+                revealHands = reveal.isSelected();
+                return true;
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "Введите целое число для seed");
+            }
+        }
+    }
+
+    private boolean humanControls(int index) {
+        return !watching && index == HUMAN && !state.isOut(HUMAN);
+    }
+
+    private String playerName(int index) { return state.getPlayers().get(index).getName(); }
+
+    @Override public void dispose() {
+        if (botTimer != null) botTimer.stop();
+        if (frameTimer != null) frameTimer.stop();
+        super.dispose();
     }
 
     private void newGame() {
         botTimer.stop();
         botThinking = false;
         flying.clear();
-        state = new GameState(List.of("Вы", "Бот"), seed);
+        paused = false;
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < playerCount; i++) names.add(!watching && i == HUMAN ? "Вы" : "Бот " + (i + 1));
+        state = new GameState(names, seed);
         engine = new GameEngine(state);
         selectedCard = null;
         selectedPair = -1;
@@ -88,8 +141,9 @@ public class GameWindow extends JFrame {
 
     // Бот делает один ход за один тик таймера: карту хорошо видно в полёте.
     private void scheduleBotTurn() {
-        if (botThinking) return;
+        if (botThinking || paused || state.isFinished()) return;
         botThinking = true;
+        botTimer.setInitialDelay(Math.max(720, (int) (dealStarted + 1200 - System.currentTimeMillis())));
         botTimer.restart();
     }
 
@@ -109,7 +163,7 @@ public class GameWindow extends JFrame {
         List<TablePair> table = new ArrayList<>(state.getTable());
         List<FlyingCard> roundCards = new ArrayList<>();
         Point destination = taking
-                ? (defender == HUMAN ? board.humanReceivePosition() : board.botPosition())
+                ? board.playerPosition(defender)
                 : board.discardPosition();
         for (int i = 0; i < table.size(); i++) {
             TablePair pair = table.get(i);
@@ -124,76 +178,63 @@ public class GameWindow extends JFrame {
         flying.addAll(roundCards);
         message = messageText;
         pulseUntil = System.currentTimeMillis() + 600;
-        if (state.isFinished() && state.getLoserIndex() == BOT) {
+        if (state.isFinished() && !watching && state.getLoserIndex() >= 0 && state.getLoserIndex() != HUMAN) {
             celebrationStarted = System.currentTimeMillis();
+        }
+        if (state.isFinished()) {
+            message = state.getLoserIndex() == -1 ? "Ничья!" : "Проиграл: " + playerName(state.getLoserIndex());
         }
         frameTimer.start();
     }
 
+    // Одно действие за тик: интерфейс показывает каждый ход отдельно.
     private boolean botStep() {
         if (state.isFinished()) {
             int loser = state.getLoserIndex();
-            message = loser == -1 ? "НИЧЬЯ!" :
-                    loser == HUMAN ? "Вы проиграли. Попробуем ещё?" : "Победа! Бот остался с картами";
+            message = loser == -1 ? "Ничья!" : "Проиграл: " + playerName(loser);
             return false;
         }
+        int attacker = state.getAttackerIndex();
+        int defender = state.getDefenderIndex();
         if (state.getTable().isEmpty()) {
-            if (state.getAttackerIndex() == HUMAN) return false;
-            Card attack = bot.chooseAttack(state, BOT);
-            if (attack == null) return false;
-            Point from = board.botPosition();
-            moveCard(engine.attack(BOT, attack), from, true);
-            message = "Бот атакует: " + attack;
+            if (humanControls(attacker)) return false;
+            return botAttack(attacker);
+        }
+        if (state.isTaking() || allDefended()) {
+            if (humanControls(attacker)) return false;
+            if (botAttack(attacker)) return true;
+            completeRound(state.isTaking() ? playerName(defender) + " взял карты" : "Бито! Следующий раунд");
             return true;
         }
-        if (state.isTaking()) {
-            // Если бот берёт карты, человек может подкинуть и нажать «Бито / завершить».
-            if (state.getDefenderIndex() == BOT) return false;
-            Card extra = bot.chooseAttack(state, BOT);
-            if (extra != null) {
-                Point from = board.botPosition();
-                moveCard(engine.attack(BOT, extra), from, true);
-                message = "Бот подкидывает: " + extra;
-                return true;
-            }
-            completeRound("Вы взяли карты. Новый раунд");
-            return true;
-        }
-        if (state.getDefenderIndex() == HUMAN) {
-            if (!allDefended()) return false;
-            Card extra = bot.chooseAttack(state, BOT);
-            if (extra != null) {
-                Point from = board.botPosition();
-                moveCard(engine.attack(BOT, extra), from, true);
-                message = "Бот подкидывает: " + extra;
-                return true;
-            }
-            completeRound("Бито! Следующий раунд");
-            return true;
-        }
-        Card transfer = bot.chooseTransfer(state, BOT);
+        if (humanControls(defender)) return false;
+        Card transfer = bot.chooseTransfer(state, defender);
         if (transfer != null) {
-            Point from = board.botPosition();
-            moveCard(engine.transfer(BOT, transfer), from, true);
-            message = "Бот перевёл картой " + transfer + ". Отбивайтесь вы";
+            moveCard(engine.transfer(defender, transfer), board.playerPosition(defender), false);
+            message = playerName(defender) + " переводит: " + transfer;
             return true;
         }
         for (int i = 0; i < state.getTable().size(); i++) {
             TablePair pair = state.getTable().get(i);
             if (pair.isDefended()) continue;
-            Card defense = bot.chooseDefense(state, BOT, pair.attack());
+            Card defense = bot.chooseDefense(state, defender, pair.attack());
             if (defense == null) {
-                engine.take(BOT);
-                message = "Бот берёт карты. Можете подкинуть или завершить раунд";
-                return false;
+                engine.take(defender);
+                message = playerName(defender) + " берёт карты";
+            } else {
+                moveCard(engine.defend(defender, defense, i), board.playerPosition(defender), false);
+                message = playerName(defender) + " отбивается: " + defense;
             }
-            Point from = board.botPosition();
-            moveCard(engine.defend(BOT, defense, i), from, true);
-            message = "Бот отбился картой " + defense;
             return true;
         }
-        // Бот отбил все карты; теперь человек может подкинуть или закончить раунд.
         return false;
+    }
+
+    private boolean botAttack(int attacker) {
+        Card attack = bot.chooseAttack(state, attacker);
+        if (attack == null) return false;
+        moveCard(engine.attack(attacker, attack), board.playerPosition(attacker), false);
+        message = playerName(attacker) + " ходит: " + attack;
+        return true;
     }
 
     private boolean allDefended() {
@@ -204,13 +245,21 @@ public class GameWindow extends JFrame {
     private void action(String name) {
         try {
             if (name.equals("Новая партия")) {
-                String input = JOptionPane.showInputDialog(this,
-                        "Начальное число (seed). Одинаковый seed — одинаковая раздача:", seed);
-                if (input == null) return;
-                seed = Long.parseLong(input.trim());
-                newGame();
+                boolean running = botTimer.isRunning();
+                botTimer.stop();
+                if (chooseSettings()) newGame();
+                else if (running) botTimer.restart();
                 return;
             }
+            if (name.equals("Пауза")) {
+                paused = !paused;
+                botTimer.stop();
+                botThinking = false;
+                if (!paused) scheduleBotTurn();
+                board.repaint();
+                return;
+            }
+            if (watching || state.isOut(HUMAN)) return;
             if (state.isFinished()) {
                 message = "Партия окончена. Нажмите «Новая партия»";
                 board.repaint();
@@ -290,14 +339,11 @@ public class GameWindow extends JFrame {
         private final Color gold = c(0xe8c987);
         private Point hovered = new Point(-100, -100);
 
-        Point botPosition() {
+        Point playerPosition(int index) {
             int fw = getWidth() - 245 - 55;
-            return new Point(21 + fw / 2 - 35, 132);
-        }
-
-        Point humanReceivePosition() {
-            int fw = getWidth() - 245 - 55;
-            return new Point(21 + fw / 2 - 35, getHeight() - 235);
+            if (index == 0) return new Point(21 + fw / 2 - CARD_W / 2, getHeight() - 235);
+            int center = 21 + fw * (2 * index - 1) / (2 * (playerCount - 1));
+            return new Point(center - CARD_W / 2, 132);
         }
 
         Point discardPosition() {
@@ -310,7 +356,7 @@ public class GameWindow extends JFrame {
             List<Card> hand = new ArrayList<>(state.getPlayers().get(HUMAN).getHand());
             hand.sort(CardOrder.byStrength(state.getTrumpSuit()));
             int n = hand.size();
-            int step = Math.min(80, Math.max(27, (fw - 105 - CARD_W) / Math.max(1, n - 1)));
+            int step = Math.min(80, Math.max(8, (fw - 105 - CARD_W) / Math.max(1, n - 1)));
             int start = mid - (CARD_W + (n - 1) * step) / 2;
             int index = hand.indexOf(wanted);
             return new Point(start + Math.max(0, index) * step, getHeight() - 235);
@@ -320,8 +366,8 @@ public class GameWindow extends JFrame {
             int fw = getWidth() - 245 - 55;
             int mid = 21 + fw / 2;
             int count = Math.max(1, state.getTable().size());
-            int space = count <= 4 ? 99 : 83;
-            int x = mid + 28 - (CARD_W + (count - 1) * space) / 2 + index * space;
+            int space = Math.min(count <= 4 ? 99 : 83, (fw - 250 - CARD_W) / Math.max(1, count - 1));
+            int x = mid + 85 - (CARD_W + (count - 1) * space) / 2 + index * space;
             int y = getHeight() / 2 - 46;
             return new Point(x + (defense ? 17 : 0), y + (defense ? 34 : 0));
         }
@@ -409,6 +455,7 @@ public class GameWindow extends JFrame {
 
         @Override protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
+            if (state == null) return;
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -433,18 +480,24 @@ public class GameWindow extends JFrame {
             text(g, "РАУНД " + state.getRoundNumber(), fw - 133, 70, 14, gold, true);
 
             int mid = fx + fw / 2;
-            // Opponent
-            rounded(g, mid - 72, 86, 144, 33, 17, c(0x123c31));
-            centered(g, "БОТ  •  " + state.getPlayers().get(BOT).getCardCount() + " карт", mid, 108, 14, cream, true);
-            int botCards = Math.min(state.getPlayers().get(BOT).getCardCount(), 11);
-            int spacing = botCards > 8 ? 28 : 35;
-            int start = mid - (CARD_W + (botCards - 1) * spacing) / 2;
-            for (int i = 0; i < botCards; i++) {
-                float reveal = progress(System.currentTimeMillis() - dealStarted - i * 90L, 420);
-                Graphics2D cg = (Graphics2D) g.create();
-                cg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0.05f, reveal)));
-                card(cg, null, start + i * spacing, 132 - (int) Math.round((1 - ease(reveal)) * 55), false, true);
-                cg.dispose();
+            // Остальные игроки расположены сверху, первый игрок — снизу.
+            for (int player = 1; player < playerCount; player++) {
+                int center = playerPosition(player).x + CARD_W / 2;
+                int total = state.getPlayers().get(player).getCardCount();
+                String role = state.isOut(player) ? " • вышел" : state.getAttackerIndex() == player ? " • атака" : state.getDefenderIndex() == player ? " • защита" : "";
+                centered(g, playerName(player) + " • " + total + role, center, 108, 13, cream, true);
+                List<Card> cards = state.getPlayers().get(player).getHand();
+                int count = cards.size();
+                int width = fw / (playerCount - 1) - 20;
+                int step = Math.min(32, Math.max(6, (width - CARD_W) / Math.max(1, count - 1)));
+                int start = center - (CARD_W + (count - 1) * step) / 2;
+                for (int i = 0; i < count; i++) {
+                    float reveal = progress(System.currentTimeMillis() - dealStarted - i * 55L, 420);
+                    Graphics2D cg = (Graphics2D) g.create();
+                    cg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0.05f, reveal)));
+                    card(cg, cards.get(i), start + i * step, 132 - (int) ((1 - ease(reveal)) * 40), false, !watching || !revealHands);
+                    cg.dispose();
+                }
             }
 
             // Deck and trump
@@ -464,13 +517,13 @@ public class GameWindow extends JFrame {
             // Cards on table, all pairs can be selected as defense target.
             List<TablePair> table = state.getTable();
             if (table.isEmpty()) {
-                centered(g, "СТОЛ СВОБОДЕН", mid + 28, h / 2, 18, c(0x9ec6b3), true);
-                centered(g, "Первым ходит тот, у кого младший козырь", mid + 28, h / 2 + 30, 13, c(0x83ad9b), false);
+                centered(g, "СТОЛ СВОБОДЕН", mid + 85, h / 2, 18, c(0x9ec6b3), true);
+                centered(g, "Ходит: " + playerName(state.getAttackerIndex()), mid + 85, h / 2 + 30, 13, c(0x83ad9b), false);
             } else {
-                centered(g, "НА СТОЛЕ", mid + 28, h / 2 - 83, 12, gold, true);
+                centered(g, "НА СТОЛЕ", mid + 85, h / 2 - 83, 12, gold, true);
                 int count = table.size();
-                int space = count <= 4 ? 99 : 83;
-                int tableStart = mid + 28 - (CARD_W + (count - 1) * space) / 2;
+                int space = Math.min(count <= 4 ? 99 : 83, (fw - 250 - CARD_W) / Math.max(1, count - 1));
+                int tableStart = mid + 85 - (CARD_W + (count - 1) * space) / 2;
                 for (int i = 0; i < count; i++) {
                     int x = tableStart + i * space;
                     int y = h / 2 - 46;
@@ -483,7 +536,7 @@ public class GameWindow extends JFrame {
                         card(g, pair.defense(), x + 17, y + 34, false, false);
                     }
                     final int index = i;
-                    addHot(x, y, CARD_W + 25, CARD_H + 44, () -> {
+                    if (!watching) addHot(x, y, CARD_W + 25, CARD_H + 44, () -> {
                         selectedPair = index;
                         message = "Выбрана атакующая карта №" + (index + 1);
                     });
@@ -492,12 +545,12 @@ public class GameWindow extends JFrame {
 
             // Player hand
             int handY = h - 235;
-            centered(g, "ВАШИ КАРТЫ  •  " + state.getPlayers().get(HUMAN).getCardCount(), mid, handY - 18, 14, cream, true);
+            centered(g, playerName(HUMAN) + "  •  " + state.getPlayers().get(HUMAN).getCardCount() + " карт", mid, handY - 18, 14, cream, true);
             List<Card> hand = new ArrayList<>(state.getPlayers().get(HUMAN).getHand());
             hand.sort(CardOrder.byStrength(state.getTrumpSuit()));
             int n = hand.size();
             if (n > 0) {
-                int step = Math.min(80, Math.max(27, (fw - 105 - CARD_W) / Math.max(1, n - 1)));
+                int step = Math.min(80, Math.max(8, (fw - 105 - CARD_W) / Math.max(1, n - 1)));
                 int handStart = mid - (CARD_W + (n - 1) * step) / 2;
                 for (int i = 0; i < hand.size(); i++) {
                     Card card = hand.get(i);
@@ -506,9 +559,9 @@ public class GameWindow extends JFrame {
                     float reveal = progress(System.currentTimeMillis() - dealStarted - i * 90L, 420);
                     Graphics2D cg = (Graphics2D) g.create();
                     cg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0.05f, reveal)));
-                    card(cg, card, x, handY + (int) Math.round((1 - ease(reveal)) * 65), chosen, false);
+                    card(cg, card, x, handY + (int) Math.round((1 - ease(reveal)) * 65), chosen, watching && !revealHands);
                     cg.dispose();
-                    addHot(x, handY - (chosen ? 15 : 0), step < CARD_W ? step : CARD_W,
+                    if (!watching && !state.isOut(HUMAN)) addHot(x, handY - (chosen ? 15 : 0), step < CARD_W ? step : CARD_W,
                             CARD_H + (chosen ? 15 : 0), () -> {
                                 selectedCard = card;
                                 selectedAt = System.currentTimeMillis();
@@ -524,7 +577,9 @@ public class GameWindow extends JFrame {
             int buttonY = h - 91;
             int buttonW = (fw - 65) / 6;
             String[] actions = {"Ход / подкинуть", "Отбить", "Перевести", "Показ козыря", "Взять", "Бито / завершить"};
-            for (int i = 0; i < actions.length; i++) {
+            if (watching || state.isOut(HUMAN)) {
+                button(g, paused ? "Продолжить" : "Пауза", mid - 95, buttonY, 190, true, () -> GameWindow.this.action("Пауза"));
+            } else for (int i = 0; i < actions.length; i++) {
                 String action = actions[i];
                 button(g, action, buttonX + i * buttonW, buttonY, buttonW - 6,
                         i == 0 || i == 5, () -> GameWindow.this.action(action));
@@ -538,7 +593,7 @@ public class GameWindow extends JFrame {
             text(g, "Seed: " + seed, rightX + 20, 94, 14, gold, false);
             rounded(g, rightX + 14, 116, rw - 28, 94, 15, c(0x1b4036));
             String role = state.isFinished() ? "ИГРА ОКОНЧЕНА" :
-                    state.getDefenderIndex() == HUMAN ? "ВЫ ЗАЩИЩАЕТЕСЬ" : "ВЫ АТАКУЕТЕ";
+                    watching ? "НАБЛЮДЕНИЕ" : state.isOut(HUMAN) ? "ВЫ ВЫШЛИ" : state.getDefenderIndex() == HUMAN ? "ВЫ ЗАЩИЩАЕТЕСЬ" : state.getAttackerIndex() == HUMAN ? "ВЫ АТАКУЕТЕ" : "ХОД БОТОВ";
             text(g, role, rightX + 25, 143, 13, gold, true);
             if (!state.isTransferAllowed()) {
                 text(g, "ПЕРВЫЙ КОН: БЕЗ ПЕРЕВОДА", rightX + 20, 227, 11, gold, true);
@@ -609,7 +664,7 @@ public class GameWindow extends JFrame {
                 card(moving, fly.card, x, y, false, fly.back);
                 moving.dispose();
             }
-            if (state.isFinished() && state.getLoserIndex() == BOT && now - celebrationStarted < 2400) {
+            if (state.isFinished() && !watching && state.getLoserIndex() >= 0 && state.getLoserIndex() != HUMAN && now - celebrationStarted < 2400) {
                 long elapsed = now - celebrationStarted;
                 for (int i = 0; i < 65; i++) {
                     int x = 38 + (i * 103 + (int) (elapsed / 7)) % Math.max(1, fw - 50);

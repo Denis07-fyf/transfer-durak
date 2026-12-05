@@ -8,6 +8,9 @@ import javax.swing.SwingUtilities;
 public class GuiMain {
     /** Точка входа в графическую версию. */
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new GameWindow().setVisible(true));
+        SwingUtilities.invokeLater(() -> {
+            GameWindow window = new GameWindow();
+            if (window.hasGame()) window.setVisible(true);
+        });
     }
 }
