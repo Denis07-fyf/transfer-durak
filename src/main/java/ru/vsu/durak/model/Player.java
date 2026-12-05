@@ -33,12 +33,12 @@ public class Player {
     }
 
     /** Добавляет карту на руку. */
-    public void addCard(Card card) {
+    void addCard(Card card) {
         hand.add(Objects.requireNonNull(card));
     }
 
     /** Убирает карту с руки; если карты нет, сообщает об ошибке. */
-    public void removeCard(Card card) {
+    void removeCard(Card card) {
         if (!hand.remove(card)) {
             throw new IllegalArgumentException("У игрока нет такой карты: " + card);
         }

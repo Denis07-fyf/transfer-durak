@@ -16,6 +16,12 @@ public class GameState {
     private final List<TablePair> table = new ArrayList<>();
     private final List<Card> discardPile = new ArrayList<>();
     private final Set<Integer> outPlayers = new HashSet<>();
+    private final Set<Card> shownTrumps = new HashSet<>();
+    private final boolean firstRoundTransferAllowed;
+    /** Размер руки после добора. */
+    public static final int HAND_SIZE = 6;
+    /** Максимальное число атакующих карт. */
+    public static final int MAX_ATTACK_CARDS = 6;
     private int attackerIndex;
     private int defenderIndex;
     private int roundLeaderIndex;
@@ -27,6 +33,12 @@ public class GameState {
 
     /** Создаёт раздачу для 2–4 игроков с заданным seed. */
     public GameState(List<String> playerNames, long seed) {
+        this(playerNames, seed, false);
+    }
+
+    /** Создаёт партию с выбором правила перевода в первом кону. */
+    public GameState(List<String> playerNames, long seed, boolean firstRoundTransferAllowed) {
+        this.firstRoundTransferAllowed = firstRoundTransferAllowed;
         if (playerNames == null || playerNames.size() < 2 || playerNames.size() > 4) {
             throw new IllegalArgumentException("Нужно от 2 до 4 игроков");
         }
@@ -40,7 +52,7 @@ public class GameState {
 
         stock = new ArrayDeque<>(Deck.shuffle(new Random(seed)));
         trumpCard = stock.peekLast();
-        for (int round = 0; round < 6; round++) {
+        for (int round = 0; round < HAND_SIZE; round++) {
             for (Player player : players) {
                 player.addCard(stock.removeFirst());
             }
@@ -107,9 +119,23 @@ public class GameState {
     /** Показывает, вышел ли игрок из партии после опустошения колоды. */
     public boolean isOut(int index) { return outPlayers.contains(index); }
 
+    /** Разрешён ли перевод в текущем кону. */
+    public boolean isTransferAllowed() { return firstRoundTransferAllowed || roundNumber > 1; }
+
+    /** Открытый козырь ещё лежит под колодой. */
+    public boolean isTrumpOpen() { return !stock.isEmpty(); }
+
+    /** Показывали ли эту карту для перевода в текущем кону. */
+    public boolean wasTrumpShown(Card card) { return shownTrumps.contains(card); }
+
+    void putTrumpTransfer(int playerIndex, Card card) {
+        shownTrumps.add(card);
+        moveDefenseToNext(playerIndex);
+    }
+
     void putAttack(int playerIndex, Card card) {
         if (table.isEmpty()) {
-            attackLimit = Math.min(6, players.get(defenderIndex).getCardCount());
+            attackLimit = Math.min(MAX_ATTACK_CARDS, players.get(defenderIndex).getCardCount());
         }
         players.get(playerIndex).removeCard(card);
         table.add(new TablePair(card, null));
@@ -151,6 +177,7 @@ public class GameState {
             }
         }
         table.clear();
+        shownTrumps.clear();
 
         // Добор: первый атакующий раунда, остальные по кругу, защитник последний.
         int current = roundLeaderIndex;
@@ -189,7 +216,7 @@ public class GameState {
 
     private void drawToSix(int playerIndex) {
         Player player = players.get(playerIndex);
-        while (player.getCardCount() < 6 && !stock.isEmpty()) {
+        while (player.getCardCount() < HAND_SIZE && !stock.isEmpty()) {
             player.addCard(stock.removeFirst());
         }
     }
@@ -197,6 +224,6 @@ public class GameState {
     private void moveDefenseToNext(int oldDefender) {
         attackerIndex = oldDefender;
         defenderIndex = nextActiveAfter(oldDefender);
-        attackLimit = Math.min(6, players.get(defenderIndex).getCardCount());
+        attackLimit = Math.min(MAX_ATTACK_CARDS, players.get(defenderIndex).getCardCount());
     }
 }

@@ -4,7 +4,7 @@ package ru.vsu.durak.model;
 public record GameEvent(Type type, int playerIndex, Card card, int pairIndex) {
     /** Возможные действия и результаты завершения раунда. */
     public enum Type {
-        ATTACK, DEFEND, TRANSFER,
+        ATTACK, DEFEND, TRANSFER, SHOW_TRUMP,
         TAKE, PICKUP, BITO, GAME_OVER
     }
 }

@@ -251,6 +251,11 @@ public class GameWindow extends JFrame {
                     moveCard(engine.transfer(HUMAN, selectedCard), from, false);
                     message = "Вы перевели ход картой " + selectedCard;
                 }
+                case "Показ козыря" -> {
+                    requireCard();
+                    engine.transferByShowingTrump(HUMAN, selectedCard);
+                    message = "Вы показали козырь " + selectedCard + " и перевели ход";
+                }
                 case "Взять" -> {
                     engine.take(HUMAN);
                     message = "Вы объявили взятие";
@@ -517,12 +522,12 @@ public class GameWindow extends JFrame {
             // Action bar
             int buttonX = 50;
             int buttonY = h - 91;
-            int buttonW = (fw - 65) / 5;
-            String[] actions = {"Ход / подкинуть", "Отбить", "Перевести", "Взять", "Бито / завершить"};
+            int buttonW = (fw - 65) / 6;
+            String[] actions = {"Ход / подкинуть", "Отбить", "Перевести", "Показ козыря", "Взять", "Бито / завершить"};
             for (int i = 0; i < actions.length; i++) {
                 String action = actions[i];
                 button(g, action, buttonX + i * buttonW, buttonY, buttonW - 6,
-                        i == 0 || i == 4, () -> GameWindow.this.action(action));
+                        i == 0 || i == 5, () -> GameWindow.this.action(action));
             }
 
             // Right information panel
@@ -535,7 +540,7 @@ public class GameWindow extends JFrame {
             String role = state.isFinished() ? "ИГРА ОКОНЧЕНА" :
                     state.getDefenderIndex() == HUMAN ? "ВЫ ЗАЩИЩАЕТЕСЬ" : "ВЫ АТАКУЕТЕ";
             text(g, role, rightX + 25, 143, 13, gold, true);
-            if (state.getRoundNumber() == 1) {
+            if (!state.isTransferAllowed()) {
                 text(g, "ПЕРВЫЙ КОН: БЕЗ ПЕРЕВОДА", rightX + 20, 227, 11, gold, true);
             }
             text(g, "Атакует: " + state.getPlayers().get(state.getAttackerIndex()).getName(), rightX + 25, 168, 13, cream, false);
@@ -552,6 +557,7 @@ public class GameWindow extends JFrame {
                     case ATTACK -> "ходит";
                     case DEFEND -> "отбивает";
                     case TRANSFER -> "переводит";
+                    case SHOW_TRUMP -> "показ козыря";
                     case TAKE -> "берёт";
                     case PICKUP -> "взял карты";
                     case BITO -> "бито";

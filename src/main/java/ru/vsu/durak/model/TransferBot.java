@@ -8,11 +8,11 @@ public class TransferBot extends SimpleBot {
     /** Выбирает допустимую карту для перевода того же достоинства. */
     @Override
     public Card chooseTransfer(GameState state, int playerIndex) {
-        if (state.getRoundNumber() == 1 || state.isTaking() || state.isFinished()
+        if (!state.isTransferAllowed() || state.isTaking() || state.isFinished()
                 || playerIndex != state.getDefenderIndex()) return null;
 
         List<TablePair> table = state.getTable();
-        if (table.isEmpty() || table.size() >= 6) return null;
+        if (table.isEmpty() || table.size() >= GameState.MAX_ATTACK_CARDS) return null;
 
         for (TablePair pair : table) {
             if (pair.isDefended() || pair.attack().rank() != table.getFirst().attack().rank()) {

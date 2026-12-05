@@ -10,7 +10,7 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 20 основных тестов механики для второй аттестации. */
+/** 20 основных тестов механики  */
 class BasicGameTest {
     private GameState state() { return new GameState(List.of("А", "Б"), 42); }
     private BotGame botGame(long seed) {
@@ -41,46 +41,46 @@ class BasicGameTest {
         throw new AssertionError("Не найдена раздача с переводом во втором кону");
     }
 
-    @Test void deckHas36Cards() { assertEquals(36, Deck.create().size()); }
-    @Test void deckHasNoDuplicates() { assertEquals(36, new HashSet<>(Deck.create()).size()); }
-    @Test void higherCardBeatsLowerSameSuit() {
+    @Test void deckHas36Cards() { assertEquals(36, Deck.create().size()); }//Проверяет, что колода содержит ровно 36 карт.
+    @Test void deckHasNoDuplicates() { assertEquals(36, new HashSet<>(Deck.create()).size()); }//Проверяет отсутствие одинаковых карт в колоде.
+    @Test void higherCardBeatsLowerSameSuit() {//Старшая карта бьёт младшую той же масти.
         assertTrue(new Card(Rank.SEVEN, Suit.SPADES)
                 .beats(new Card(Rank.SIX, Suit.SPADES), Suit.HEARTS));
     }
-    @Test void lowerCardCannotBeatHigher() {
+    @Test void lowerCardCannotBeatHigher() {//Младшая карта не может побить старшую.
         assertFalse(new Card(Rank.SIX, Suit.SPADES)
                 .beats(new Card(Rank.SEVEN, Suit.SPADES), Suit.HEARTS));
     }
-    @Test void trumpBeatsOtherSuit() {
+    @Test void trumpBeatsOtherSuit() {//Козырная шестёрка может побить некозырного туза.
         assertTrue(new Card(Rank.SIX, Suit.HEARTS)
                 .beats(new Card(Rank.ACE, Suit.SPADES), Suit.HEARTS));
     }
-    @Test void seededShuffleIsRepeatable() {
+    @Test void seededShuffleIsRepeatable() {//Одинаковый seed даёт одинаковое перемешивание.
         assertEquals(Deck.shuffle(new Random(42)), Deck.shuffle(new Random(42)));
     }
-    @Test void twoPlayersGetSixCards() {
+    @Test void twoPlayersGetSixCards() {//При раздаче каждый игрок получает шесть карт.
         GameState s = state();
         assertEquals(6, s.getPlayers().get(0).getCardCount());
         assertEquals(6, s.getPlayers().get(1).getCardCount());
     }
-    @Test void duplicatePlayerNameIsRejected() {
+    @Test void duplicatePlayerNameIsRejected() {//Игра не допускает двух игроков с одинаковыми именами.
         assertThrows(IllegalArgumentException.class,
                 () -> new GameState(List.of("А", "А"), 42));
     }
-    @Test void attackerCanPlayCard() {
+    @Test void attackerCanPlayCard() {//Атакующий может выложить свою карту на стол.
         GameState s = state();
         GameEngine engine = new GameEngine(s);
         Card card = firstAttack(s);
         engine.attack(s.getAttackerIndex(), card);
         assertEquals(card, s.getTable().getFirst().attack());
     }
-    @Test void defenderCannotStartAttack() {
+    @Test void defenderCannotStartAttack() {//Защищающийся не может начать атаку.
         GameState s = state();
         assertThrows(IllegalArgumentException.class,
                 () -> new GameEngine(s).attack(s.getDefenderIndex(),
                         s.getPlayers().get(s.getDefenderIndex()).getHand().getFirst()));
     }
-    @Test void attackerCannotPlayCardHeDoesNotOwn() {
+    @Test void attackerCannotPlayCardHeDoesNotOwn() {//Игрок не может ходить чужой картой.
         GameState s = state();
         int attacker = s.getAttackerIndex();
         Card foreign = s.getPlayers().get(s.getDefenderIndex()).getHand().getFirst();
@@ -88,13 +88,13 @@ class BasicGameTest {
                 () -> new GameEngine(s).attack(attacker, foreign));
         assertTrue(s.getTable().isEmpty());
     }
-    @Test void cannotFinishUndefendedAttack() {
+    @Test void cannotFinishUndefendedAttack() {//Нельзя завершить раунд, если атака не отбита.
         GameState s = state();
         GameEngine engine = new GameEngine(s);
         engine.attack(s.getAttackerIndex(), firstAttack(s));
         assertThrows(IllegalArgumentException.class, engine::finishRound);
     }
-    @Test void attackerCannotDefend() {
+    @Test void attackerCannotDefend() {//Атакующий не может отбиваться вместо защитника.
         GameState s = state();
         GameEngine engine = new GameEngine(s);
         int attacker = s.getAttackerIndex();
@@ -102,7 +102,7 @@ class BasicGameTest {
         assertThrows(IllegalArgumentException.class,
                 () -> engine.defend(attacker, s.getPlayers().get(attacker).getHand().getFirst(), 0));
     }
-    @Test void takingTransfersCardsToDefender() {
+    @Test void takingTransfersCardsToDefender() {//После действия «Взять» карта попадает защитнику.
         GameState s = state();
         GameEngine engine = new GameEngine(s);
         Card card = firstAttack(s);
@@ -112,7 +112,7 @@ class BasicGameTest {
         engine.finishRound();
         assertTrue(s.getPlayers().get(defender).getHand().contains(card));
     }
-    @Test void finishingRoundIncreasesCounter() {
+    @Test void finishingRoundIncreasesCounter() {//После завершения первого раунда начинается второй.
         GameState s = state();
         GameEngine engine = new GameEngine(s);
         engine.attack(s.getAttackerIndex(), firstAttack(s));
@@ -120,7 +120,7 @@ class BasicGameTest {
         engine.finishRound();
         assertEquals(2, s.getRoundNumber());
     }
-    @Test void legalTransferChangesDefender() {
+    @Test void legalTransferChangesDefender() {//Правильный перевод передаёт защиту другому игроку.
         GameState s = findTransferState();
         int originalAttacker = s.getAttackerIndex();
         int defender = s.getDefenderIndex();
@@ -131,7 +131,7 @@ class BasicGameTest {
         assertEquals(originalAttacker, s.getDefenderIndex());
         assertEquals(2, s.getTable().size());
     }
-    @Test void wrongRankTransferIsRejected() {
+    @Test void wrongRankTransferIsRejected() {//Нельзя перевести карту другим достоинством.
         GameState s = findTransferState();
         int defender = s.getDefenderIndex();
         Rank rank = s.getTable().getFirst().attack().rank();
@@ -141,7 +141,7 @@ class BasicGameTest {
                 () -> new GameEngine(s).transfer(defender, wrong));
         assertEquals(1, s.getTable().size());
     }
-    @Test void firstRoundTransferIsForbidden() {
+    @Test void firstRoundTransferIsForbidden() {//В первом кону перевод запрещён — наше дополнительное правило.
         for (int seed = 0; seed < 1000; seed++) {
             GameState s = new GameState(List.of("А", "Б"), seed);
             int attacker = s.getAttackerIndex();
@@ -160,7 +160,7 @@ class BasicGameTest {
         }
         fail("Не найдена подходящая раздача");
     }
-    @Test void botGameFinishes() {
+    @Test void botGameFinishes() {//Боты завершают партию, все 36 карт остаются уникальными и не теряются.
         BotGame game = botGame(42);
         game.play();
         assertTrue(game.getState().isFinished());
@@ -171,7 +171,7 @@ class BasicGameTest {
         assertEquals(36, cards.size());
         assertEquals(36, new HashSet<>(cards).size());
     }
-    @Test void sameSeedReplaysEntireBotGame() {
+    @Test void sameSeedReplaysEntireBotGame() {//Две партии с одинаковым seed дают одинаковые события и результат.
         BotGame a = botGame(42);
         BotGame b = botGame(42);
         a.play(); b.play();

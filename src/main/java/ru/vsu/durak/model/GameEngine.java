@@ -9,18 +9,33 @@ public class GameEngine {
     private final GameState state;
     private final List<GameEvent> events = new ArrayList<>();
 
-    /** Создаёт движок для состояния партии. */
+    /**
+     * Создаёт движок для состояния партии.
+     * @param state состояние партии
+     */
     public GameEngine(GameState state) {
         this.state = Objects.requireNonNull(state);
     }
 
-    /** Возвращает состояние партии. */
+    /**
+     * Возвращает состояние партии.
+     * @return состояние партии
+     */
     public GameState getState() { return state; }
 
-    /** Возвращает журнал выполненных действий. */
+    /**
+     * Возвращает журнал выполненных действий.
+     * @return неизменяемая копия журнала
+     */
     public List<GameEvent> getEvents() { return List.copyOf(events); }
 
-    /** Выполняет атаку; при неверном ходе выбрасывает исключение. */
+    /**
+     * Выполняет атаку; при неверном ходе выбрасывает исключение.
+     * @param playerIndex номер атакующего игрока
+     * @param card карта атаки
+     * @return событие атаки
+     * @throws IllegalArgumentException если ход недопустим
+     */
     public GameEvent attack(int playerIndex, Card card) {
         checkGameIsRunning();
         Player player = playerAt(playerIndex);
@@ -59,7 +74,14 @@ public class GameEngine {
         return event;
     }
 
-    /** Отбивает конкретную атакующую карту. */
+    /**
+     * Отбивает конкретную атакующую карту.
+     * @param playerIndex номер защитника
+     * @param card карта защиты
+     * @param pairIndex номер пары на столе
+     * @return событие защиты
+     * @throws IllegalArgumentException если ход недопустим
+     */
     public GameEvent defend(int playerIndex, Card card, int pairIndex) {
         checkGameIsRunning();
         Player player = playerAt(playerIndex);
@@ -86,7 +108,13 @@ public class GameEngine {
         return event;
     }
 
-    /** Переводит неотбитую атаку картой того же достоинства. */
+    /**
+     * Переводит неотбитую атаку картой того же достоинства.
+     * @param playerIndex номер защитника
+     * @param card карта перевода
+     * @return событие перевода
+     * @throws IllegalArgumentException если перевод недопустим
+     */
     public GameEvent transfer(int playerIndex, Card card) {
         checkGameIsRunning();
         Player player = playerAt(playerIndex);
@@ -96,7 +124,7 @@ public class GameEngine {
         }
         int nextDefender = state.nextActiveAfter(playerIndex);
         if (state.getTable().size() + 1 > state.getPlayers().get(nextDefender).getCardCount()
-                || state.getTable().size() + 1 > 6) {
+                || state.getTable().size() + 1 > GameState.MAX_ATTACK_CARDS) {
             throw new IllegalArgumentException("У следующего игрока мало карт для перевода");
         }
         state.putTransfer(playerIndex, card);
@@ -106,7 +134,37 @@ public class GameEngine {
         return event;
     }
 
-    /** Защищающийся объявляет «Беру». После этого можно подкинуть ещё карты. */
+    /**
+     * Переводит показом козыря того же достоинства, не выкладывая его.
+     * @param playerIndex номер защитника
+     * @param card показываемый козырь
+     * @return событие показа козыря
+     * @throws IllegalArgumentException если перевод недопустим
+     */
+    public GameEvent transferByShowingTrump(int playerIndex, Card card) {
+        checkGameIsRunning();
+        checkTransfer(playerIndex, card);
+        if (!state.isTrumpOpen() || card.suit() != state.getTrumpSuit()) {
+            throw new IllegalArgumentException("Нужен козырь при открытом козыре");
+        }
+        if (!playerAt(playerIndex).getHand().contains(card) || state.wasTrumpShown(card)) {
+            throw new IllegalArgumentException("Карта отсутствует или уже показана в этом кону");
+        }
+        int next = state.nextActiveAfter(playerIndex);
+        if (state.getTable().size() > state.getPlayers().get(next).getCardCount()) {
+            throw new IllegalArgumentException("У следующего игрока мало карт");
+        }
+        state.putTrumpTransfer(playerIndex, card);
+        GameEvent event = new GameEvent(GameEvent.Type.SHOW_TRUMP, playerIndex, card, -1);
+        events.add(event);
+        return event;
+    }
+
+    /**
+     * Защищающийся объявляет «Беру». После этого можно подкинуть ещё карты.
+     * @param playerIndex номер защитника
+     * @return событие объявления взятия
+     */
     public GameEvent take(int playerIndex) {
         checkGameIsRunning();
         playerAt(playerIndex);
@@ -121,7 +179,10 @@ public class GameEngine {
         return event;
     }
 
-    /** Завершает раунд: карты уходят в отбой или к взявшему, затем идёт добор. */
+    /**
+     * Завершает раунд: карты уходят в отбой или к взявшему, затем идёт добор.
+     * @return событие завершения раунда
+     */
     public GameEvent finishRound() {
         checkGameIsRunning();
         List<TablePair> table = state.getTable();
@@ -147,7 +208,7 @@ public class GameEngine {
 
     private void checkTransfer(int playerIndex, Card card) {
         playerAt(playerIndex);
-        if (state.getRoundNumber() == 1) {
+        if (!state.isTransferAllowed()) {
             throw new IllegalArgumentException("В первом кону перевод запрещён");
         }
         if (state.isTaking()) throw new IllegalArgumentException("Защитник решил взять карты");
