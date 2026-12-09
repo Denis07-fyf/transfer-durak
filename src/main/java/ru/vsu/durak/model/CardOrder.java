@@ -1,17 +1,50 @@
+
 package ru.vsu.durak.model;
 
 import java.util.Comparator;
 import java.util.Objects;
 
-/** Сортировка карт: сначала некозырные, затем козырные. */
+/** Сравнение карт по силе. */
 public final class CardOrder {
-    private CardOrder() { }
 
-    /** Сравнивает карты по козырности, достоинству и масти. */
+    private CardOrder() {
+    }
+
+    /** Создаёт компаратор для сравнения карт. */
     public static Comparator<Card> byStrength(Suit trump) {
         Objects.requireNonNull(trump);
-        return Comparator.comparingInt((Card card) -> card.suit() == trump ? 1 : 0)
-                .thenComparingInt(card -> card.rank().strength())
-                .thenComparingInt(card -> card.suit().ordinal());
+
+        return (first, second) -> {
+
+            boolean firstTrump = first.suit() == trump;
+            boolean secondTrump = second.suit() == trump;
+
+            // Козырь сильнее обычной карты.
+            if (firstTrump && !secondTrump) {
+                return 1;
+            }
+
+            if (!firstTrump && secondTrump) {
+                return -1;
+            }
+
+            // Сравниваем достоинства карт.
+            int firstStrength = first.rank().strength();
+            int secondStrength = second.rank().strength();
+
+            if (firstStrength > secondStrength) {
+                return 1;
+            }
+
+            if (firstStrength < secondStrength) {
+                return -1;
+            }
+
+            // При равенстве сравниваем масти.
+            return Integer.compare(
+                    first.suit().ordinal(),
+                    second.suit().ordinal()
+            );
+        };
     }
 }
