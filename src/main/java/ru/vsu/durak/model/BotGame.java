@@ -1,93 +1,182 @@
+
 package ru.vsu.durak.model;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Запускает партию ботов, используя существующий игровой движок. */
+/** Автоматическая игра между ботами. */
 public class BotGame {
+
     private final GameState state;
     private final GameEngine engine;
     private final List<BotStrategy> strategies;
 
-    /** Создаёт партию с заданными ботами и seed. */
-    public BotGame(List<String> playerNames, List<BotStrategy> strategies, long seed) {
+    /** Создание партии. */
+    public BotGame(List<String> playerNames,
+                   List<BotStrategy> strategies, long seed) {
+
         Objects.requireNonNull(strategies);
-        if (playerNames == null || strategies.size() != playerNames.size()
-                || strategies.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("На каждого игрока нужна одна стратегия");
+
+        if (playerNames == null) {
+            throw new IllegalArgumentException("Нет игроков");
         }
+
+        if (strategies.size() != playerNames.size()) {
+            throw new IllegalArgumentException(
+                    "На каждого игрока нужна одна стратегия");
+        }
+
+        for (BotStrategy strategy : strategies) {
+            if (strategy == null) {
+                throw new IllegalArgumentException("Нет стратегии");
+            }
+        }
+
         this.state = new GameState(playerNames, seed);
         this.engine = new GameEngine(state);
         this.strategies = List.copyOf(strategies);
     }
 
-    /** Возвращает текущее состояние партии. */
-    public GameState getState() { return state; }
+    /** Возвращает состояние игры. */
+    public GameState getState() {
+        return state;
+    }
 
-    /** Возвращает журнал действий движка. */
-    public List<GameEvent> getEvents() { return engine.getEvents(); }
+    /** Возвращает журнал действий. */
+    public List<GameEvent> getEvents() {
+        return engine.getEvents();
+    }
 
-    /** Играет один полный раунд. */
+    /** Проведение одного раунда. */
     public void playRound() {
-        if (state.isFinished()) throw new IllegalStateException("Партия завершена");
 
-        int attacker = state.getAttackerIndex();
-        Card attack = strategies.get(attacker).chooseAttack(state, attacker);
-        if (attack == null) throw new IllegalStateException("Бот не смог начать атаку");
-        engine.attack(attacker, attack);
+        if (state.isFinished()) {
+            throw new IllegalStateException("Партия завершена");
+        }
 
-        // После каждого действия либо меняется стол, либо раунд заканчивается.
+        startAttack();
+
         while (true) {
+
+            // Защитник решил забрать карты.
             if (state.isTaking()) {
-                Card extra = chooseExtraAttack();
-                if (extra == null) break;
-                engine.attack(state.getAttackerIndex(), extra);
-                continue;
-            }
-
-            int defender = state.getDefenderIndex();
-            BotStrategy defenseBot = strategies.get(defender);
-            Card transfer = defenseBot.chooseTransfer(state, defender);
-            if (transfer != null) {
-                engine.transfer(defender, transfer);
-                continue;
-            }
-
-            boolean took = false;
-            for (int i = 0; i < state.getTable().size(); i++) {
-                TablePair pair = state.getTable().get(i);
-                if (pair.isDefended()) continue;
-
-                Card defense = defenseBot.chooseDefense(state, defender, pair.attack());
-                if (defense == null) {
-                    engine.take(defender);
-                    took = true;
+                if (!extraAttack()) {
                     break;
                 }
-                engine.defend(defender, defense, i);
+                continue;
             }
-            if (took) continue;
 
-            Card extra = chooseExtraAttack();
-            if (extra == null) break;
-            engine.attack(state.getAttackerIndex(), extra);
+            // Пробуем перевести атаку.
+            if (tryTransfer()) {
+                continue;
+            }
+
+            // Пробуем отбить все карты.
+            if (!defendCards()) {
+                continue;
+            }
+
+            // Пробуем подкинуть ещё карту.
+            if (!extraAttack()) {
+                break;
+            }
         }
+
         engine.finishRound();
     }
 
-    /** Играет до проигравшего или ничьей; без вывода в консоль. */
+    // Первый ход атакующего.
+    private void startAttack() {
+
+        int attacker = state.getAttackerIndex();
+        BotStrategy bot = strategies.get(attacker);
+
+        Card card = bot.chooseAttack(state, attacker);
+
+        if (card == null) {
+            throw new IllegalStateException(
+                    "Бот не смог начать атаку");
+        }
+
+        engine.attack(attacker, card);
+    }
+
+    // Попытка перевести атаку.
+    private boolean tryTransfer() {
+
+        int defender = state.getDefenderIndex();
+        BotStrategy bot = strategies.get(defender);
+
+        Card card = bot.chooseTransfer(state, defender);
+
+        if (card == null) {
+            return false;
+        }
+
+        engine.transfer(defender, card);
+        return true;
+    }
+
+    // Попытка отбить все карты на столе.
+    private boolean defendCards() {
+
+        int defender = state.getDefenderIndex();
+        BotStrategy bot = strategies.get(defender);
+
+        for (int i = 0; i < state.getTable().size(); i++) {
+
+            TablePair pair = state.getTable().get(i);
+
+            // Пропускаем уже отбитую карту.
+            if (pair.isDefended()) {
+                continue;
+            }
+
+            Card attack = pair.attack();
+            Card defense = bot.chooseDefense(
+                    state, defender, attack);
+
+            // Если отбиться нечем — берём карты.
+            if (defense == null) {
+                engine.take(defender);
+                return false;
+            }
+
+            engine.defend(defender, defense, i);
+        }
+
+        return true;
+    }
+
+    // Попытка подкинуть дополнительную карту.
+    private boolean extraAttack() {
+
+        int attacker = state.getAttackerIndex();
+        BotStrategy bot = strategies.get(attacker);
+
+        Card card = bot.chooseAttack(state, attacker);
+
+        if (card == null) {
+            return false;
+        }
+
+        engine.attack(attacker, card);
+        return true;
+    }
+
+    /** Проведение полной партии. */
     public void play() {
+
         int rounds = 0;
+
         while (!state.isFinished() && rounds < 1000) {
             playRound();
             rounds++;
         }
-        if (!state.isFinished()) throw new IllegalStateException("Слишком много раундов");
-    }
 
-    private Card chooseExtraAttack() {
-        int attacker = state.getAttackerIndex();
-        return strategies.get(attacker).chooseAttack(state, attacker);
+        if (!state.isFinished()) {
+            throw new IllegalStateException(
+                    "Слишком много раундов");
+        }
     }
 }
