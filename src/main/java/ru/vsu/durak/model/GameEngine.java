@@ -36,43 +36,92 @@ public class GameEngine {
      * @return событие атаки
      * @throws IllegalArgumentException если ход недопустим
      */
+
     public GameEvent attack(int playerIndex, Card card) {
+
+        // Проверяем, не закончилась ли игра.
         checkGameIsRunning();
+
+        // Получаем атакующего игрока.
         Player player = playerAt(playerIndex);
-        if (card == null) throw new IllegalArgumentException("Карта не указана");
-        if (state.isOut(playerIndex)) throw new IllegalArgumentException("Игрок уже вышел");
+
+        if (card == null) {
+            throw new IllegalArgumentException("Карта не указана");
+        }
+
+        if (state.isOut(playerIndex)) {
+            throw new IllegalArgumentException("Игрок уже вышел");
+        }
+
         if (playerIndex == state.getDefenderIndex()) {
             throw new IllegalArgumentException("Защищающийся не может атаковать");
         }
+
+        // Получаем карты на столе.
         List<TablePair> table = state.getTable();
-        if (table.isEmpty() && playerIndex != state.getAttackerIndex()) {
-            throw new IllegalArgumentException("Первым ходит назначенный атакующий");
+
+        // Первым ходит только назначенный атакующий.
+        if (table.isEmpty()) {
+            if (playerIndex != state.getAttackerIndex()) {
+                throw new IllegalArgumentException("Первым ходит назначенный атакующий");
+            }
         }
+
+        // Проверяем наличие карты у игрока.
         if (!player.getHand().contains(card)) {
             throw new IllegalArgumentException("Такой карты нет на руке");
         }
+
+        // Если стол не пустой, проверяем правила подкидывания.
         if (!table.isEmpty()) {
-            if (table.size() >= state.getAttackLimit()) {
-                throw new IllegalArgumentException("Превышен лимит карт для атаки");
-            }
-            boolean sameRank = false;
-            for (TablePair pair : table) {
-                if (card.rank() == pair.attack().rank()
-                        || pair.defense() != null && card.rank() == pair.defense().rank()) {
-                    sameRank = true;
-                    break;
-                }
-            }
-            if (!sameRank) {
-                throw new IllegalArgumentException("Подкидывать можно только совпадающее достоинство");
-            }
+            checkExtraAttack(card, table);
         }
+
+        // Выполняем атаку.
         state.putAttack(playerIndex, card);
-        GameEvent event = new GameEvent(GameEvent.Type.ATTACK,
-                playerIndex, card, state.getTable().size() - 1);
+
+        // Создаём событие для журнала.
+        GameEvent event = new GameEvent(
+                GameEvent.Type.ATTACK,
+                playerIndex,
+                card,
+                state.getTable().size() - 1
+        );
+
         events.add(event);
+
         return event;
     }
+
+    // Проверка правил подкидывания.
+    private void checkExtraAttack(Card card, List<TablePair> table) {
+
+        if (table.size() >= state.getAttackLimit()) {
+            throw new IllegalArgumentException("Превышен лимит карт для атаки");
+        }
+
+        for (TablePair pair : table) {
+
+            // Сравниваем с атакующей картой.
+            if (card.rank() == pair.attack().rank()) {
+                return;
+            }
+
+            // Получаем карту защиты.
+            Card defense = pair.defense();
+
+            // Сравниваем с картой защиты.
+            if (defense != null) {
+                if (card.rank() == defense.rank()) {
+                    return;
+                }
+            }
+        }
+
+        throw new IllegalArgumentException(
+                "Подкидывать можно только совпадающее достоинство");
+    }
+
 
     /**
      * Отбивает конкретную атакующую карту.
