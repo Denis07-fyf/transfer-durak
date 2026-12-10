@@ -131,31 +131,78 @@ public class GameEngine {
      * @return событие защиты
      * @throws IllegalArgumentException если ход недопустим
      */
+
     public GameEvent defend(int playerIndex, Card card, int pairIndex) {
+
+        // Проверяем, не закончилась ли игра.
         checkGameIsRunning();
+
         Player player = playerAt(playerIndex);
-        if (state.isTaking()) throw new IllegalArgumentException("Защитник уже решил взять карты");
-        if (card == null) throw new IllegalArgumentException("Карта не указана");
+
+        // Проверяем, не решил ли защитник забрать карты.
+        if (state.isTaking()) {
+            throw new IllegalArgumentException("Защитник уже решил взять карты");
+        }
+
+        // Проверяем, указана ли карта.
+        if (card == null) {
+            throw new IllegalArgumentException("Карта не указана");
+        }
+
+        // Отбиваться может только защитник.
         if (playerIndex != state.getDefenderIndex()) {
             throw new IllegalArgumentException("Отбиваться может только защищающийся");
         }
+
+        // Получаем карты на столе.
         List<TablePair> table = state.getTable();
-        if (pairIndex < 0 || pairIndex >= table.size()) {
+
+        // Проверяем номер атакующей карты.
+        if (pairIndex < 0) {
             throw new IllegalArgumentException("Нет такой атаки на столе");
         }
+
+        if (pairIndex >= table.size()) {
+            throw new IllegalArgumentException("Нет такой атаки на столе");
+        }
+
         TablePair pair = table.get(pairIndex);
-        if (pair.isDefended()) throw new IllegalArgumentException("Эта карта уже отбита");
+
+        // Проверяем, не отбита ли карта.
+        if (pair.isDefended()) {
+            throw new IllegalArgumentException("Эта карта уже отбита");
+        }
+
+        // Проверяем наличие карты в руке.
         if (!player.getHand().contains(card)) {
             throw new IllegalArgumentException("Такой карты нет на руке");
         }
-        if (!card.beats(pair.attack(), state.getTrumpSuit())) {
+
+        // Получаем атакующую карту и козырную масть.
+        Card attack = pair.attack();
+        Suit trump = state.getTrumpSuit();
+
+        // Проверяем, может ли карта побить атаку.
+        if (!card.beats(attack, trump)) {
             throw new IllegalArgumentException("Эта карта не бьёт атаку");
         }
+
+        // Выкладываем карту защиты.
         state.putDefense(playerIndex, card, pairIndex);
-        GameEvent event = new GameEvent(GameEvent.Type.DEFEND, playerIndex, card, pairIndex);
+
+        // Создаём событие для журнала.
+        GameEvent event = new GameEvent(
+                GameEvent.Type.DEFEND,
+                playerIndex,
+                card,
+                pairIndex
+        );
+
         events.add(event);
+
         return event;
     }
+
 
     /**
      * Переводит неотбитую атаку картой того же достоинства.
