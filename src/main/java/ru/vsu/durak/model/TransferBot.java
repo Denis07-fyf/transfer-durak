@@ -3,6 +3,7 @@ package ru.vsu.durak.model;
 
 import java.util.List;
 import java.util.Comparator;
+import java.util.ArrayList;
 
 /** Переводящий бот. */
 public class TransferBot extends SimpleBot {
@@ -47,6 +48,57 @@ public class TransferBot extends SimpleBot {
             }
         }
 
-        return bestCard;
+        if (bestCard == null) {
+            return null;
+        }
+
+        if (isTransferUseful(state, player, bestCard)) {
+            return bestCard;
+        }
+
+        return null;
     }
+
+    // Проверяем, выгоднее ли перевести, чем отбиваться.
+    private boolean isTransferUseful(GameState state,
+                                     Player player, Card transfer) {
+
+        Suit trump = state.getTrumpSuit();
+
+        List<Card> hand = new ArrayList<>(player.getHand()); // созд копия списка карт игрока
+
+        Comparator<Card> order = CardOrder.byStrength(trump);
+
+        boolean usesTrump = false;
+
+        // Пробуем мысленно отбить все карты на столе.
+        for (TablePair pair : state.getTable()) {
+
+            Card best = null;
+
+            for (Card card : hand) {
+                if (card.beats(pair.attack(), trump)) {
+                    if (best == null || order.compare(card, best) < 0) {
+                        best = card;
+                    }
+                }
+            }
+
+            // Если отбиться нечем, выгоднее перевести.
+            if (best == null) {
+                return true;
+            }
+
+            // Запоминаем, пришлось ли использовать козырь.
+            if (best.suit() == trump) {
+                usesTrump = true;
+            }
+
+            hand.remove(best);//удаление использованной карты из временного списка
+        }
+
+        // Переводим, если это позволяет сохранить козырь.
+        return usesTrump && transfer.suit() != trump;
+    }
+
 }
