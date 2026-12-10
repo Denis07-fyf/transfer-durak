@@ -28,6 +28,7 @@ public class GameState {
     private final Set<Card> shownTrumps = new HashSet<>();
 
     private final boolean firstRoundTransferAllowed;
+    private final long seed;
 
     private int attackerIndex;
     private int defenderIndex;
@@ -49,6 +50,7 @@ public class GameState {
                      boolean firstRoundTransferAllowed) {
 
         this.firstRoundTransferAllowed = firstRoundTransferAllowed;
+        this.seed = seed;
 
         checkPlayerNames(playerNames);
 
@@ -452,5 +454,14 @@ public class GameState {
                 MAX_ATTACK_CARDS,
                 defender.getCardCount()
         );
+    }
+    /** Возвращает начальное число генератора. */
+    public long getSeed() {
+        return seed;
+    }
+
+    /** Возвращает настройку перевода в первом раунде. */
+    public boolean isFirstRoundTransferAllowed() {
+        return firstRoundTransferAllowed;
     }
 }

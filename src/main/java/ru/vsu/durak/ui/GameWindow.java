@@ -31,6 +31,11 @@ public class GameWindow extends JFrame {
     private final JTextField seed = new JTextField("42", 8);
     private final Timer timer;
     private boolean watchGame;
+    private GameEngine originalEngine;
+    private String originalLog;
+    private int replayStep;
+    private final Timer replayTimer;
+    private final JLabel replayStatus = new JLabel("Повтор выключен");
 
     public GameWindow() {
         super("Переводной дурак");
@@ -65,7 +70,7 @@ public class GameWindow extends JFrame {
         settings.add(button("Новая игра", () -> newGame()));
         settings.add(button("Сохранить", () -> saveGame()));
         settings.add(button("Загрузить", () -> loadGame()));
-
+        settings.add(button("Повтор партии", () -> startReplay()));
 
         // Стол в центре, карты игроков снизу, журнал справа.
         JPanel center = new JPanel(new BorderLayout(12, 8));
@@ -99,8 +104,18 @@ public class GameWindow extends JFrame {
 
         add(settings, BorderLayout.NORTH);
         add(center, BorderLayout.CENTER);
-        add(actions, BorderLayout.SOUTH);
+        JPanel replayControls = new JPanel(new FlowLayout());
+        replayControls.add(button("Назад", () -> moveReplay(-1)));
+        replayControls.add(button("Вперёд", () -> moveReplay(1)));
+        replayControls.add(button("Повтор / пауза", () -> toggleReplay()));
+        replayControls.add(button("Выйти из повтора", () -> exitReplay()));
+        replayControls.add(replayStatus);
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.add(actions, BorderLayout.NORTH);
+        bottom.add(replayControls, BorderLayout.SOUTH);
+        add(bottom, BorderLayout.SOUTH);
         timer = new Timer(700, e -> runBot());
+        replayTimer = new Timer(700, e -> moveReplay(1));
         reveal.addActionListener(e -> refresh());
         newGame();
     }
@@ -134,6 +149,7 @@ public class GameWindow extends JFrame {
     }
 
     private void newGame() {
+        if (originalEngine != null) return;
         long number;
         try {
             number = Long.parseLong(seed.getText().trim());
@@ -180,6 +196,7 @@ public class GameWindow extends JFrame {
     }
 
     private void toggleTimer() {
+        if (originalEngine != null) return;
         if (timer.isRunning()) {
             timer.stop();
         } else {
@@ -188,6 +205,7 @@ public class GameWindow extends JFrame {
     }
 
     private void runBot() {
+        if (originalEngine != null) return;
         if (state.isFinished()) {
             timer.stop();
             return;
@@ -199,6 +217,7 @@ public class GameWindow extends JFrame {
 
     // Один ход бота за одно срабатывание таймера.
     private void botStep() {
+        if (originalEngine != null) return;
         if (state.isFinished()) return;
         int index = currentPlayer();
         if (human(index)) return;
@@ -242,6 +261,7 @@ public class GameWindow extends JFrame {
     }
 
     private void humanMove(String action) {
+        if (originalEngine != null) return;
         if (state.isFinished() || !human(currentPlayer())) return;
         Card card = selectedCard;
         int pair = selectedPair;
@@ -341,7 +361,7 @@ public class GameWindow extends JFrame {
             boolean ownHand = !watchGame && i == 0;
             for (Card card : player.getHand()) {
                 JButton cardButton;
-                if (ownHand || (watchGame && reveal.isSelected())) {
+                if (ownHand || ((watchGame || originalEngine != null) && reveal.isSelected())) {
                     cardButton = cardButton(card);
                 } else {
                     cardButton = new JButton("◆");
@@ -419,52 +439,101 @@ public class GameWindow extends JFrame {
         }
         return button;
     }
-    // Сохранение партии.
+
+    // Сохраняем текущую партию, но не кадр повтора.
     private void saveGame() {
-
-        GameStorage storage = new GameStorage();
-
+        if (originalEngine != null) return;
         try {
-            storage.save(engine, "save.json");
-
+            new GameStorage().save(engine, "save.json");
             log.append("Партия сохранена\n");
-
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, e.getMessage());
         }
     }
 
-    // Загрузка партии.
     private void loadGame() {
-
-        GameStorage storage = new GameStorage();
-
+        if (originalEngine != null) return;
         try {
-            GameEngine loadedEngine = storage.load("save.json");
-
+            GameEngine loaded = new GameStorage().load("save.json");
             timer.stop();
-
-            engine = loadedEngine;
+            engine = loaded;
             state = engine.getState();
-
             watchGame = !name(0).equals("Вы");
-
             watching.setSelected(watchGame);
             count.setSelectedItem(state.getPlayers().size());
-
+            seed.setText(Long.toString(state.getSeed()));
             log.setText("");
-
-            for (GameEvent event : engine.getEvents()) {
-                write(event);
-            }
-
+            for (GameEvent event : engine.getEvents()) write(event);
             log.append("Партия загружена\n");
-
             refresh();
-
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, e.getMessage());
         }
     }
 
+    // Запоминаем исходную партию и показываем начальную раздачу.
+    private void startReplay() {
+        if (originalEngine != null) return;
+        timer.stop();
+        originalEngine = engine;
+        originalLog = log.getText();
+        replayStep = 0;
+        showReplay();
+        if (originalEngine != null && !originalEngine.getEvents().isEmpty()) {
+            replayTimer.start();
+        }
+    }
+
+    // Перемещаемся на одно событие вперёд или назад.
+    private void moveReplay(int direction) {
+        if (originalEngine == null) return;
+        int total = originalEngine.getEvents().size();
+        replayStep = replayStep + direction;
+        if (replayStep < 0) replayStep = 0;
+        if (replayStep >= total) {
+            replayStep = total;
+            replayTimer.stop();
+        }
+        showReplay();
+    }
+
+    // Восстанавливаем состояние на выбранном шаге.
+    private void showReplay() {
+        try {
+            GameReplay replay = new GameReplay();
+            engine = replay.replay(originalEngine, replayStep);
+            state = engine.getState();
+            log.setText("");
+            for (GameEvent event : engine.getEvents()) write(event);
+            replayStatus.setText("Событие " + replayStep + " / "
+                    + originalEngine.getEvents().size());
+            refresh();
+        } catch (Exception e) {
+            exitReplay();
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
+    }
+
+    private void toggleReplay() {
+        if (originalEngine == null) return;
+        if (replayTimer.isRunning()) {
+            replayTimer.stop();
+        } else {
+            if (replayStep < originalEngine.getEvents().size()) {
+                replayTimer.start();
+            }
+        }
+    }
+
+    // Возвращаем настоящую партию. Она остаётся на паузе.
+    private void exitReplay() {
+        if (originalEngine == null) return;
+        replayTimer.stop();
+        engine = originalEngine;
+        state = engine.getState();
+        originalEngine = null;
+        log.setText(originalLog);
+        replayStatus.setText("Повтор выключен");
+        refresh();
+    }
 }
