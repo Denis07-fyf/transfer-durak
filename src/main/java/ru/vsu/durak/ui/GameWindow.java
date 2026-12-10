@@ -63,6 +63,9 @@ public class GameWindow extends JFrame {
         settings.add(new JLabel("Seed:"));
         settings.add(seed);
         settings.add(button("Новая игра", () -> newGame()));
+        settings.add(button("Сохранить", () -> saveGame()));
+        settings.add(button("Загрузить", () -> loadGame()));
+
 
         // Стол в центре, карты игроков снизу, журнал справа.
         JPanel center = new JPanel(new BorderLayout(12, 8));
@@ -416,4 +419,52 @@ public class GameWindow extends JFrame {
         }
         return button;
     }
+    // Сохранение партии.
+    private void saveGame() {
+
+        GameStorage storage = new GameStorage();
+
+        try {
+            storage.save(engine, "save.json");
+
+            log.append("Партия сохранена\n");
+
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
+    }
+
+    // Загрузка партии.
+    private void loadGame() {
+
+        GameStorage storage = new GameStorage();
+
+        try {
+            GameEngine loadedEngine = storage.load("save.json");
+
+            timer.stop();
+
+            engine = loadedEngine;
+            state = engine.getState();
+
+            watchGame = !name(0).equals("Вы");
+
+            watching.setSelected(watchGame);
+            count.setSelectedItem(state.getPlayers().size());
+
+            log.setText("");
+
+            for (GameEvent event : engine.getEvents()) {
+                write(event);
+            }
+
+            log.append("Партия загружена\n");
+
+            refresh();
+
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
+    }
+
 }
