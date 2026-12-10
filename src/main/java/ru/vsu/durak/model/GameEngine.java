@@ -211,24 +211,57 @@ public class GameEngine {
      * @return событие перевода
      * @throws IllegalArgumentException если перевод недопустим
      */
+
     public GameEvent transfer(int playerIndex, Card card) {
+
+        // Проверяем возможность перевода.
         checkGameIsRunning();
         Player player = playerAt(playerIndex);
         checkTransfer(playerIndex, card);
+
+        // Проверяем наличие карты у игрока.
         if (!player.getHand().contains(card)) {
             throw new IllegalArgumentException("Такой карты нет на руке");
         }
+
+        // Получаем следующего защитника.
         int nextDefender = state.nextActiveAfter(playerIndex);
-        if (state.getTable().size() + 1 > state.getPlayers().get(nextDefender).getCardCount()
-                || state.getTable().size() + 1 > GameState.MAX_ATTACK_CARDS) {
-            throw new IllegalArgumentException("У следующего игрока мало карт для перевода");
+        Player nextPlayer = state.getPlayers().get(nextDefender);
+
+        // Количество карт после перевода.
+        int attackCount = state.getTable().size() + 1;
+
+        // Проверяем количество карт следующего игрока.
+        if (attackCount > nextPlayer.getCardCount()) {
+            throw new IllegalArgumentException(
+                    "У следующего игрока мало карт для перевода");
         }
+
+        // Проверяем максимальное количество атак.
+        if (attackCount > GameState.MAX_ATTACK_CARDS) {
+            throw new IllegalArgumentException(
+                    "У следующего игрока мало карт для перевода");
+        }
+
+        // Выполняем перевод.
         state.putTransfer(playerIndex, card);
-        GameEvent event = new GameEvent(GameEvent.Type.TRANSFER,
-                playerIndex, card, state.getTable().size() - 1);
+
+        // Получаем индекс новой карты на столе.
+        int pairIndex = state.getTable().size() - 1;
+
+        // Записываем событие.
+        GameEvent event = new GameEvent(
+                GameEvent.Type.TRANSFER,
+                playerIndex,
+                card,
+                pairIndex
+        );
+
         events.add(event);
+
         return event;
     }
+
 
     /**
      * Переводит показом козыря того же достоинства, не выкладывая его.
@@ -302,27 +335,56 @@ public class GameEngine {
         return event;
     }
 
+
     private void checkTransfer(int playerIndex, Card card) {
+
         playerAt(playerIndex);
+
+        // Проверяем, разрешён ли перевод в этом раунде.
         if (!state.isTransferAllowed()) {
-            throw new IllegalArgumentException("В первом кону перевод запрещён");
+            throw new IllegalArgumentException(
+                    "В первом кону перевод запрещён");
         }
-        if (state.isTaking()) throw new IllegalArgumentException("Защитник решил взять карты");
-        if (card == null) throw new IllegalArgumentException("Карта не указана");
+
+        // Нельзя переводить после объявления взятия.
+        if (state.isTaking()) {
+            throw new IllegalArgumentException(
+                    "Защитник решил взять карты");
+        }
+
+        if (card == null) {
+            throw new IllegalArgumentException("Карта не указана");
+        }
+
+        // Переводить может только защитник.
         if (playerIndex != state.getDefenderIndex()) {
-            throw new IllegalArgumentException("Перевести может только защищающийся");
+            throw new IllegalArgumentException(
+                    "Перевести может только защищающийся");
         }
+
         List<TablePair> table = state.getTable();
-        if (table.isEmpty()) throw new IllegalArgumentException("Нечего переводить");
+
+        if (table.isEmpty()) {
+            throw new IllegalArgumentException("Нечего переводить");
+        }
+
+        // Проверяем все карты на столе.
         for (TablePair pair : table) {
+
             if (pair.isDefended()) {
-                throw new IllegalArgumentException("После начала отбоя перевод запрещён");
+                throw new IllegalArgumentException(
+                        "После начала отбоя перевод запрещён");
             }
-            if (pair.attack().rank() != card.rank()) {
-                throw new IllegalArgumentException("Для перевода нужно то же достоинство");
+
+            Card attack = pair.attack();
+
+            if (attack.rank() != card.rank()) {
+                throw new IllegalArgumentException(
+                        "Для перевода нужно то же достоинство");
             }
         }
     }
+
 
     private void checkGameIsRunning() {
         if (state.isFinished()) throw new IllegalArgumentException("Партия уже закончилась");
