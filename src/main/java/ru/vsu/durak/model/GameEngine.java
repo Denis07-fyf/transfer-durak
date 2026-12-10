@@ -11,6 +11,7 @@ public class GameEngine {
 
     /**
      * Создаёт движок для состояния партии.
+     *
      * @param state состояние партии
      */
     public GameEngine(GameState state) {
@@ -19,20 +20,27 @@ public class GameEngine {
 
     /**
      * Возвращает состояние партии.
+     *
      * @return состояние партии
      */
-    public GameState getState() { return state; }
+    public GameState getState() {
+        return state;
+    }
 
     /**
      * Возвращает журнал выполненных действий.
+     *
      * @return неизменяемая копия журнала
      */
-    public List<GameEvent> getEvents() { return List.copyOf(events); }
+    public List<GameEvent> getEvents() {
+        return List.copyOf(events);
+    }
 
     /**
      * Выполняет атаку; при неверном ходе выбрасывает исключение.
+     *
      * @param playerIndex номер атакующего игрока
-     * @param card карта атаки
+     * @param card        карта атаки
      * @return событие атаки
      * @throws IllegalArgumentException если ход недопустим
      */
@@ -125,9 +133,10 @@ public class GameEngine {
 
     /**
      * Отбивает конкретную атакующую карту.
+     *
      * @param playerIndex номер защитника
-     * @param card карта защиты
-     * @param pairIndex номер пары на столе
+     * @param card        карта защиты
+     * @param pairIndex   номер пары на столе
      * @return событие защиты
      * @throws IllegalArgumentException если ход недопустим
      */
@@ -206,8 +215,9 @@ public class GameEngine {
 
     /**
      * Переводит неотбитую атаку картой того же достоинства.
+     *
      * @param playerIndex номер защитника
-     * @param card карта перевода
+     * @param card        карта перевода
      * @return событие перевода
      * @throws IllegalArgumentException если перевод недопустим
      */
@@ -265,76 +275,157 @@ public class GameEngine {
 
     /**
      * Переводит показом козыря того же достоинства, не выкладывая его.
+     *
      * @param playerIndex номер защитника
-     * @param card показываемый козырь
+     * @param card        показываемый козырь
      * @return событие показа козыря
      * @throws IllegalArgumentException если перевод недопустим
      */
     public GameEvent transferByShowingTrump(int playerIndex, Card card) {
+
         checkGameIsRunning();
         checkTransfer(playerIndex, card);
-        if (!state.isTrumpOpen() || card.suit() != state.getTrumpSuit()) {
-            throw new IllegalArgumentException("Нужен козырь при открытом козыре");
+
+        // Проверяем, открыт ли козырь.
+        if (!state.isTrumpOpen()) {
+            throw new IllegalArgumentException("Козырь закрыт");
         }
-        if (!playerAt(playerIndex).getHand().contains(card) || state.wasTrumpShown(card)) {
-            throw new IllegalArgumentException("Карта отсутствует или уже показана в этом кону");
+
+        // Проверяем масть карты.
+        if (card.suit() != state.getTrumpSuit()) {
+            throw new IllegalArgumentException("Нужна козырная карта");
         }
+
+        Player player = playerAt(playerIndex);
+
+        // Проверяем наличие карты.
+        if (!player.getHand().contains(card)) {
+            throw new IllegalArgumentException("Карты нет на руке");
+        }
+
+        // Проверяем, не показывали ли эту карту ранее.
+        if (state.wasTrumpShown(card)) {
+            throw new IllegalArgumentException("Карта уже показана");
+        }
+
         int next = state.nextActiveAfter(playerIndex);
-        if (state.getTable().size() > state.getPlayers().get(next).getCardCount()) {
+        Player nextPlayer = state.getPlayers().get(next);
+
+        int attackCount = state.getTable().size();
+
+        if (attackCount > nextPlayer.getCardCount()) {
             throw new IllegalArgumentException("У следующего игрока мало карт");
         }
+
         state.putTrumpTransfer(playerIndex, card);
-        GameEvent event = new GameEvent(GameEvent.Type.SHOW_TRUMP, playerIndex, card, -1);
+
+        GameEvent event = new GameEvent(
+                GameEvent.Type.SHOW_TRUMP,
+                playerIndex, card, -1
+        );
+
         events.add(event);
         return event;
     }
 
     /**
      * Защищающийся объявляет «Беру». После этого можно подкинуть ещё карты.
+     *
      * @param playerIndex номер защитника
      * @return событие объявления взятия
      */
     public GameEvent take(int playerIndex) {
+
         checkGameIsRunning();
         playerAt(playerIndex);
+
+        // Взять карты может только защитник.
         if (state.getDefenderIndex() != playerIndex) {
-            throw new IllegalArgumentException("Взять может только защищающийся");
+            throw new IllegalArgumentException(
+                    "Взять может только защищающийся");
         }
-        if (state.getTable().isEmpty()) throw new IllegalArgumentException("На столе нет карт");
-        if (state.isTaking()) throw new IllegalArgumentException("Взятие уже объявлено");
+
+        if (state.getTable().isEmpty()) {
+            throw new IllegalArgumentException("На столе нет карт");
+        }
+
+        if (state.isTaking()) {
+            throw new IllegalArgumentException("Взятие уже объявлено");
+        }
+
         state.startTaking();
-        GameEvent event = new GameEvent(GameEvent.Type.TAKE, playerIndex, null, -1);
+
+        GameEvent event = new GameEvent(
+                GameEvent.Type.TAKE,
+                playerIndex, null, -1
+        );
+
         events.add(event);
         return event;
     }
 
     /**
      * Завершает раунд: карты уходят в отбой или к взявшему, затем идёт добор.
+     *
      * @return событие завершения раунда
      */
     public GameEvent finishRound() {
+
         checkGameIsRunning();
+
         List<TablePair> table = state.getTable();
-        if (table.isEmpty()) throw new IllegalArgumentException("Раунд ещё не начался");
+
+        if (table.isEmpty()) {
+            throw new IllegalArgumentException("Раунд ещё не начался");
+        }
+
+        // Если защитник не берёт карты,
+        // проверяем, все ли карты отбиты.
         if (!state.isTaking()) {
+
             for (TablePair pair : table) {
                 if (!pair.isDefended()) {
-                    throw new IllegalArgumentException("Нельзя объявить бито: есть неотбитые карты");
+                    throw new IllegalArgumentException(
+                            "Есть неотбитые карты");
                 }
             }
         }
+
         boolean took = state.isTaking();
         int defender = state.getDefenderIndex();
+
+        // Завершаем раунд и выполняем добор.
         state.completeRound();
-        GameEvent event = new GameEvent(took ? GameEvent.Type.PICKUP : GameEvent.Type.BITO,
-                defender, null, -1);
-        events.add(event);
-        if (state.isFinished()) {
-            events.add(new GameEvent(GameEvent.Type.GAME_OVER, state.getLoserIndex(), null, -1));
+
+        GameEvent.Type type;
+
+        if (took) {
+            type = GameEvent.Type.PICKUP;
+        } else {
+            type = GameEvent.Type.BITO;
         }
+
+        GameEvent event = new GameEvent(
+                type, defender, null, -1
+        );
+
+        events.add(event);
+
+        // Проверяем завершение всей игры.
+        if (state.isFinished()) {
+
+            int loser = state.getLoserIndex();
+
+            GameEvent endEvent = new GameEvent(
+                    GameEvent.Type.GAME_OVER,
+                    loser, null, -1
+            );
+
+            events.add(endEvent);
+        }
+
         return event;
     }
-
 
     private void checkTransfer(int playerIndex, Card card) {
 
@@ -387,13 +478,22 @@ public class GameEngine {
 
 
     private void checkGameIsRunning() {
-        if (state.isFinished()) throw new IllegalArgumentException("Партия уже закончилась");
+
+        if (state.isFinished()) {
+            throw new IllegalArgumentException("Партия уже закончилась");
+        }
     }
 
     private Player playerAt(int index) {
-        if (index < 0 || index >= state.getPlayers().size()) {
+
+        if (index < 0) {
             throw new IllegalArgumentException("Нет такого игрока");
         }
+
+        if (index >= state.getPlayers().size()) {
+            throw new IllegalArgumentException("Нет такого игрока");
+        }
+
         return state.getPlayers().get(index);
     }
 }
