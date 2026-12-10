@@ -19,8 +19,17 @@ public class GameReplay {
         for (Player player : old.getPlayers()) {
             names.add(player.getName());
         }
-        GameEngine engine = new GameEngine(new GameState(
-                names, old.getSeed(), old.isFirstRoundTransferAllowed()));
+        GameState state = new GameState(
+                names,
+                old.getSeed(),
+                old.isFirstRoundTransferAllowed()
+        );
+
+        if (old.isTransfersDisabled()) {
+            state.disableTransfers();
+        }
+
+        GameEngine engine = new GameEngine(state);
         List<GameEvent> events = original.getEvents();
         if (step < 0 || step > events.size()) {
             throw new IllegalArgumentException("Неверный номер события");

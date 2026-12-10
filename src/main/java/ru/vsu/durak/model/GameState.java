@@ -28,6 +28,7 @@ public class GameState {
     private final Set<Card> shownTrumps = new HashSet<>();
 
     private final boolean firstRoundTransferAllowed;
+    private boolean transfersDisabled;
     private final long seed;
 
     private int attackerIndex;
@@ -220,11 +221,29 @@ public class GameState {
     /** Проверяет разрешение перевода. */
     public boolean isTransferAllowed() {
 
+        if (transfersDisabled) {
+            return false;
+        }
+
         if (firstRoundTransferAllowed) {
             return true;
         }
 
         return roundNumber > 1;
+
+    }
+    /** Отключает переводы на всю партию. */
+    public void disableTransfers() {
+        if (roundNumber != 1 || !table.isEmpty()) {
+            throw new IllegalStateException("Партия уже началась");
+        }
+
+        transfersDisabled = true;
+    }
+
+    /** Проверяет, отключены ли переводы. */
+    public boolean isTransfersDisabled() {
+        return transfersDisabled;
     }
 
     /** Проверяет, открыт ли козырь. */
