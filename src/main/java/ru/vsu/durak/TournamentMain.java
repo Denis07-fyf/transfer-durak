@@ -40,26 +40,36 @@ public class TournamentMain {
         printResults(tournament.run(500, 42, true));
     }
 
+
     private static void printResults(List<Integer> results) {
 
-        int simpleWins = 0;
-        int transferWins = 0;
-        int draws = 0;
+        // Подсчитываем победы простого бота.
+        long simpleWins = results.stream()
+                .filter(result -> result == 0)
+                .count();
 
-        for (int result : results) {
+        // Подсчитываем победы переводящего бота.
+        long transferWins = results.stream()
+                .filter(result -> result == 1)
+                .count();
 
-            if (result == 0) {
-                simpleWins++;
-            } else if (result == 1) {
-                transferWins++;
-            } else {
-                draws++;
-            }
-        }
+        // Подсчитываем ничьи.
+        long draws = results.stream()
+                .filter(result -> result == -1)
+                .count();
+
+        double simplePercent = simpleWins * 100.0 / results.size();
+        double transferPercent = transferWins * 100.0 / results.size();
 
         System.out.println("Всего партий: " + results.size());
         System.out.println("Простой бот: " + simpleWins);
         System.out.println("Переводящий бот: " + transferWins);
         System.out.println("Ничьи: " + draws);
+
+        System.out.printf("Победы простого бота: %.2f%%%n",
+                simplePercent);
+
+        System.out.printf("Победы переводящего бота: %.2f%%%n",
+                transferPercent);
     }
 }
