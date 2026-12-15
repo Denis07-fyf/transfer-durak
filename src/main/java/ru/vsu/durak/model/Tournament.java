@@ -3,6 +3,10 @@ package ru.vsu.durak.model;
 
 import java.util.List;
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ExecutionException;
 
 /** Турнир двух стратегий. */
 public class Tournament {
@@ -69,4 +73,48 @@ public class Tournament {
 
         return winner;
     }
+
+    /** Параллельное проведение турнира. */
+    public List<Integer> runParallel(int pairs, long seed,
+                                     boolean podkidnoy)
+            throws InterruptedException, ExecutionException {
+
+        if (pairs <= 0) {
+            throw new IllegalArgumentException(
+                    "Нужно хотя бы две партии");
+        }
+
+        // Создаём четыре рабочих потока.
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+
+        List<Future<Integer>> tasks = new ArrayList<>();
+        List<Integer> results = new ArrayList<>();
+
+        try {
+
+            // Отправляем партии на выполнение.
+            for (int i = 0; i < pairs; i++) {
+
+                long gameSeed = seed + i;
+
+                tasks.add(executor.submit(
+                        () -> playGame(gameSeed, false, podkidnoy)));
+
+                tasks.add(executor.submit(
+                        () -> playGame(gameSeed, true, podkidnoy)));
+            }
+
+            // Получаем результаты всех партий.
+            for (Future<Integer> task : tasks) {
+                int result = task.get();
+                results.add(result);
+            }
+
+        } finally {
+            executor.shutdown();
+        }
+
+        return results;
+    }
+
 }

@@ -4,21 +4,42 @@ package ru.vsu.durak;
 import ru.vsu.durak.model.Tournament;
 import java.util.List;
 
-/** Запуск турнира ботов. */
 public class TournamentMain {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
 
         Tournament tournament = new Tournament();
 
-        System.out.println("ПЕРЕВОДНОЙ ДУРАК");
-        printResults(tournament.run(50, 42, false));
+        // Последовательный турнир.
+        long start = System.currentTimeMillis();
 
-        System.out.println("\nПОДКИДНОЙ ДУРАК");
-        printResults(tournament.run(50, 42, true));
+        List<Integer> first = tournament.run(500, 42, false);
+
+        long firstTime = System.currentTimeMillis() - start;
+
+        // Параллельный турнир.
+        start = System.currentTimeMillis();
+
+        List<Integer> second =
+                tournament.runParallel(500, 42, false);
+
+        long secondTime = System.currentTimeMillis() - start;
+
+        System.out.println("Последовательный турнир:");
+        printResults(first);
+        System.out.println("Время: " + firstTime + " мс");
+
+        System.out.println("\nПараллельный турнир:");
+        printResults(second);
+        System.out.println("Время: " + secondTime + " мс");
+
+        System.out.println("\nРезультаты совпадают: "
+                + first.equals(second));
+
+        System.out.println("\nПодкидной режим:");
+        printResults(tournament.run(500, 42, true));
     }
 
-    // Подсчёт результатов турнира.
     private static void printResults(List<Integer> results) {
 
         int simpleWins = 0;
