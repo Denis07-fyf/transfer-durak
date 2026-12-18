@@ -333,6 +333,7 @@ public class GameEngine {
      *
      * @param playerIndex номер защитника
      * @return событие объявления взятия
+     * @throws IllegalArgumentException если действие недопустимо
      */
     public GameEvent take(int playerIndex) {
 
@@ -368,6 +369,7 @@ public class GameEngine {
      * Завершает раунд: карты уходят в отбой или к взявшему, затем идёт добор.
      *
      * @return событие завершения раунда
+     * @throws IllegalArgumentException если действие недопустимо
      */
     public GameEvent finishRound() {
 

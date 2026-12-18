@@ -10,7 +10,11 @@ public enum Suit {//перечисл
         this.symbol = symbol;
     }//констр для зап знач
 
-    /** Возвращает масти. */
+    /**
+     * Возвращает знак масти.
+     *
+     * @return символ масти карты
+     */
     public String symbol() {
         return symbol;
     }

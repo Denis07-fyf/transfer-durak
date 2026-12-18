@@ -41,12 +41,25 @@ public class GameState {
     private boolean finished;
     private int loserIndex = -1;
 
-    /** Создание обычной партии. */
+    /**
+     * Создаёт партию с запретом перевода в первом раунде.
+     *
+     * @param playerNames имена игроков
+     * @param seed число для перемешивания колоды
+     * @throws IllegalArgumentException если имена или количество игроков неверны
+     */
     public GameState(List<String> playerNames, long seed) {
         this(playerNames, seed, false);
     }
 
-    /** Создание партии с настройкой первого раунда. */
+    /**
+     * Создаёт партию с настройкой перевода.
+     *
+     * @param playerNames имена игроков
+     * @param seed число для перемешивания колоды
+     * @param firstRoundTransferAllowed разрешён ли перевод в первом раунде
+     * @throws IllegalArgumentException если имена или количество игроков неверны
+     */
     public GameState(List<String> playerNames, long seed,
                      boolean firstRoundTransferAllowed) {
 
@@ -143,82 +156,147 @@ public class GameState {
         return firstPlayer;
     }
 
-    /** Возвращает список игроков. */
+    /**
+     * Возвращает список игроков.
+     *
+     * @return неизменяемый список игроков
+     */
     public List<Player> getPlayers() {
         return List.copyOf(players);
     }
 
-    /** Возвращает оставшиеся карты колоды. */
+    /**
+     * Возвращает оставшиеся карты колоды.
+     *
+     * @return неизменяемый список карт колоды
+     */
     public List<Card> getStockCards() {
         return List.copyOf(stock);
     }
 
-    /** Возвращает размер колоды. */
+    /**
+     * Возвращает размер колоды.
+     *
+     * @return число оставшихся карт
+     */
     public int getStockSize() {
         return stock.size();
     }
 
-    /** Возвращает козырную карту. */
+    /**
+     * Возвращает козырную карту.
+     *
+     * @return карта, определяющая козырную масть
+     */
     public Card getTrumpCard() {
         return trumpCard;
     }
 
-    /** Возвращает козырную масть. */
+    /**
+     * Возвращает козырную масть.
+     *
+     * @return козырная масть
+     */
     public Suit getTrumpSuit() {
         return trumpCard.suit();
     }
 
-    /** Возвращает индекс атакующего. */
+    /**
+     * Возвращает индекс атакующего.
+     *
+     * @return индекс атакующего игрока
+     */
     public int getAttackerIndex() {
         return attackerIndex;
     }
 
-    /** Возвращает индекс защитника. */
+    /**
+     * Возвращает индекс защитника.
+     *
+     * @return индекс защищающегося игрока
+     */
     public int getDefenderIndex() {
         return defenderIndex;
     }
 
-    /** Возвращает карты на столе. */
+    /**
+     * Возвращает карты на столе.
+     *
+     * @return неизменяемый список пар карт
+     */
     public List<TablePair> getTable() {
         return List.copyOf(table);
     }
 
-    /** Возвращает лимит атак. */
+    /**
+     * Возвращает лимит атак.
+     *
+     * @return максимальное количество атакующих карт в раунде
+     */
     public int getAttackLimit() {
         return attackLimit;
     }
 
-    /** Возвращает номер раунда. */
+    /**
+     * Возвращает номер раунда.
+     *
+     * @return номер текущего раунда
+     */
     public int getRoundNumber() {
         return roundNumber;
     }
 
-    /** Возвращает карты в отбое. */
+    /**
+     * Возвращает карты в отбое.
+     *
+     * @return неизменяемый список карт отбоя
+     */
     public List<Card> getDiscardPile() {
         return List.copyOf(discardPile);
     }
 
-    /** Решил ли защитник взять карты. */
+    /**
+     * Проверяет, решил ли защитник взять карты.
+     *
+     * @return true, если защитник объявил взятие
+     */
     public boolean isTaking() {
         return taking;
     }
 
-    /** Завершена ли партия. */
+    /**
+     * Проверяет, завершена ли партия.
+     *
+     * @return true, если игра закончилась
+     */
     public boolean isFinished() {
         return finished;
     }
 
-    /** Возвращает индекс проигравшего. */
+    /**
+     * Возвращает индекс проигравшего.
+     *
+     * @return индекс проигравшего или -1, если он не определён
+     */
     public int getLoserIndex() {
         return loserIndex;
     }
 
-    /** Проверяет, вышел ли игрок из партии. */
+    /**
+     * Проверяет, вышел ли игрок из партии.
+     *
+     * @param index индекс игрока
+     * @return true, если игрок вышел
+     */
     public boolean isOut(int index) {
         return outPlayers.contains(index);
     }
 
-    /** Проверяет разрешение перевода. */
+    /**
+     * Проверяет разрешение перевода.
+     *
+     * @return true, если правила разрешают перевод в этом раунде
+     */
     public boolean isTransferAllowed() {
 
         if (transfersDisabled) {
@@ -232,7 +310,11 @@ public class GameState {
         return roundNumber > 1;
 
     }
-    /** Отключает переводы на всю партию. */
+    /**
+     * Отключает переводы на всю партию.
+     *
+     * @throws IllegalStateException если партия уже началась
+     */
     public void disableTransfers() {
         if (roundNumber != 1 || !table.isEmpty()) {
             throw new IllegalStateException("Партия уже началась");
@@ -241,17 +323,30 @@ public class GameState {
         transfersDisabled = true;
     }
 
-    /** Проверяет, отключены ли переводы. */
+    /**
+     * Проверяет, отключены ли переводы.
+     *
+     * @return true, если включён режим без переводов
+     */
     public boolean isTransfersDisabled() {
         return transfersDisabled;
     }
 
-    /** Проверяет, открыт ли козырь. */
+    /**
+     * Проверяет, открыт ли козырь.
+     *
+     * @return true, если колода ещё не пуста
+     */
     public boolean isTrumpOpen() {
         return !stock.isEmpty();
     }
 
-    /** Проверяет, показывали ли козырь. */
+    /**
+     * Проверяет, показывали ли козырь.
+     *
+     * @param card проверяемая карта
+     * @return true, если карту уже показывали в этом раунде
+     */
     public boolean wasTrumpShown(Card card) {
         return shownTrumps.contains(card);
     }
@@ -474,12 +569,20 @@ public class GameState {
                 defender.getCardCount()
         );
     }
-    /** Возвращает начальное число генератора. */
+    /**
+     * Возвращает начальное число генератора.
+     *
+     * @return seed начальной раздачи
+     */
     public long getSeed() {
         return seed;
     }
 
-    /** Возвращает настройку перевода в первом раунде. */
+    /**
+     * Возвращает настройку перевода в первом раунде.
+     *
+     * @return true, если настройка разрешает перевод в первом раунде
+     */
     public boolean isFirstRoundTransferAllowed() {
         return firstRoundTransferAllowed;
     }

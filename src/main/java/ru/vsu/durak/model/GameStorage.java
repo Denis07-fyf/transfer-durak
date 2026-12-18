@@ -14,7 +14,13 @@ public class GameStorage {
             .setPrettyPrinting()
             .create();
 
-    /** Сохраняет партию в файл. */
+    /**
+     * Сохраняет состояние игры и журнал в JSON.
+     *
+     * @param engine движок игры
+     * @param fileName имя или путь файла
+     * @throws IOException если файл не удалось записать
+     */
     public void save(GameEngine engine, String fileName) //сериализация
             throws IOException {
 
@@ -25,7 +31,14 @@ public class GameStorage {
         Files.writeString(path, json);// запись в файл
     }
 
-    /** Загружает партию из файла. */
+    /**
+     * Загружает партию из JSON.
+     *
+     * @param fileName имя или путь файла
+     * @return движок загруженной партии
+     * @throws IOException если файл не удалось прочитать
+     * @throws IllegalArgumentException если игра или её состояние отсутствует
+     */
     public GameEngine load(String fileName)//десиариализация
             throws IOException {
 

@@ -10,7 +10,12 @@ public final class CardOrder {
     private CardOrder() {
     }
 
-    /** Создаёт компаратор для сравнения карт. */
+    /**
+     * Создаёт компаратор для сравнения карт.
+     *
+     * @param trump козырная масть
+     * @return компаратор от слабой карты к сильной
+     */
     public static Comparator<Card> byStrength(Suit trump) {
         Objects.requireNonNull(trump);
 

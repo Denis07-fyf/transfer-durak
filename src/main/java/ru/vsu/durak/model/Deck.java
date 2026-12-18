@@ -8,7 +8,11 @@ import java.util.Random;
 /** Создание колоды из 36 карт. */
 public class Deck {
 
-    /** Создаёт полную колоду без перемешивания. */
+    /**
+     * Создаёт полную колоду без перемешивания.
+     *
+     * @return список из 36 карт
+     */
     public static List<Card> create() {
         List<Card> cards = new ArrayList<>();
         for (Suit suit : Suit.values()) {//перебор масти
@@ -19,7 +23,12 @@ public class Deck {
         return cards;
     }
 
-    /** Создаёт перемешанную колоду с переданным генератором случайных чисел. */
+    /**
+     * Создаёт и перемешивает колоду.
+     *
+     * @param random генератор случайных чисел
+     * @return перемешанный список из 36 карт
+     */
     public static List<Card> shuffle(Random random) {
         List<Card> cards = create();
         Collections.shuffle(cards, random);

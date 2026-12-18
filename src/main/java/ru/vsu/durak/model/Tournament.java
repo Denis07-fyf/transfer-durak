@@ -11,7 +11,15 @@ import java.util.concurrent.ExecutionException;
 /** Турнир двух стратегий. */
 public class Tournament {
 
-    /** Проведение серии партий. */
+    /**
+     * Проводит турнир последовательно.
+     *
+     * @param pairs количество пар партий со сменой мест ботов
+     * @param seed начальное число генератора
+     * @param podkidnoy true для игры без перевода
+     * @return результаты: 0 — победа простого бота, 1 — переводящего, -1 — ничья
+     * @throws IllegalArgumentException если количество пар меньше одного
+     */
     public List<Integer> run(int pairs, long seed,
                              boolean podkidnoy) {
 
@@ -74,7 +82,17 @@ public class Tournament {
         return winner;
     }
 
-    /** Параллельное проведение турнира. */
+    /**
+     * Проводит турнир в четырёх потоках.
+     *
+     * @param pairs количество пар партий со сменой мест ботов
+     * @param seed начальное число генератора
+     * @param podkidnoy true для игры без перевода
+     * @return результаты в том же порядке, что и при последовательном запуске
+     * @throws InterruptedException если ожидание прервано
+     * @throws ExecutionException если в задаче возникла ошибка
+     * @throws IllegalArgumentException если количество пар меньше одного
+     */
     public List<Integer> runParallel(int pairs, long seed,
                                      boolean podkidnoy)
             throws InterruptedException, ExecutionException {

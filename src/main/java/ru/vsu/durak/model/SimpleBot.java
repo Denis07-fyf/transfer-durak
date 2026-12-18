@@ -8,7 +8,13 @@ import java.util.Objects;
 /** Простой бот. */
 public class SimpleBot implements BotStrategy {
 
-    /** Выбор карты для атаки. */
+    /**
+     * Выбирает самую слабую допустимую карту атаки.
+     *
+     * @param state состояние игры
+     * @param playerIndex индекс бота
+     * @return карта атаки или null
+     */
     @Override
     public Card chooseAttack(GameState state, int playerIndex) {
         Objects.requireNonNull(state);
@@ -37,7 +43,14 @@ public class SimpleBot implements BotStrategy {
         return bestCard;
     }
 
-    /** Выбор карты для защиты. */
+    /**
+     * Выбирает самую слабую карту, которая может отбить атаку.
+     *
+     * @param state состояние игры
+     * @param playerIndex индекс бота
+     * @param attack карта атаки
+     * @return карта защиты или null
+     */
     @Override
     public Card chooseDefense(GameState state, int playerIndex, Card attack) {
         Objects.requireNonNull(state);

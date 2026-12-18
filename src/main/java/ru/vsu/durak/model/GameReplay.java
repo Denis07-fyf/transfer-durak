@@ -7,12 +7,24 @@ import java.util.List;
 /** Воспроизведение партии по журналу. */
 public class GameReplay {
 
-    /** Воспроизводит всю партию. */
+    /**
+     * Воспроизводит всю партию.
+     *
+     * @param original исходный движок с журналом событий
+     * @return новый движок с восстановленным состоянием
+     */
     public GameEngine replay(GameEngine original) {
         return replay(original, original.getEvents().size());
     }
 
-    /** Воспроизводит первые step событий. */
+    /**
+     * Воспроизводит партию до выбранного события.
+     *
+     * @param original исходный движок
+     * @param step количество событий для повтора
+     * @return новый движок с восстановленным состоянием
+     * @throws IllegalArgumentException если номер события неверный
+     */
     public GameEngine replay(GameEngine original, int step) {
         GameState old = original.getState();
         List<String> names = new ArrayList<>();

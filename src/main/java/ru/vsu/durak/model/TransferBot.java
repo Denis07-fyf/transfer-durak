@@ -8,7 +8,13 @@ import java.util.ArrayList;
 /** Переводящий бот. */
 public class TransferBot extends SimpleBot {
 
-    /** Выбор карты для перевода атаки. */
+    /**
+     * Выбирает карту для перевода, если это разрешено и выгодно.
+     *
+     * @param state состояние игры
+     * @param playerIndex индекс бота
+     * @return карта перевода или null
+     */
     @Override
     public Card chooseTransfer(GameState state, int playerIndex) {
 

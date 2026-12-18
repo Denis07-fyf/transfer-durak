@@ -9,7 +9,12 @@ public class Player {
     private final String name;
     private final List<Card> hand = new ArrayList<>();
 
-    /** Создаёт игрока с указанным именем. */
+    /**
+     * Создаёт игрока с указанным именем.
+     *
+     * @param name имя игрока
+     * @throws IllegalArgumentException если имя пустое
+     */
     public Player(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Имя игрока не должно быть пустым");
@@ -17,17 +22,29 @@ public class Player {
         this.name = name;
     }
 
-    /** Возвращает имя игрока. */
+    /**
+     * Возвращает имя игрока.
+     *
+     * @return имя игрока
+     */
     public String getName() {
         return name;
     }
 
-    /** Возвращает список карт; изменить его снаружи нельзя. */
+    /**
+     * Возвращает список карт; изменить его снаружи нельзя.
+     *
+     * @return неизменяемый список карт игрока
+     */
     public List<Card> getHand() {
         return List.copyOf(hand);
     }
 
-    /** Возвращает количество карт на руке. */
+    /**
+     * Возвращает количество карт на руке.
+     *
+     * @return число карт у игрока
+     */
     public int getCardCount() {
         return hand.size();
     }

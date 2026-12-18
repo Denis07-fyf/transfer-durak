@@ -1,0 +1,302 @@
+{
+  "state": {
+    "players": [
+      {
+        "name": "Бот 1",
+        "hand": [
+          {
+            "rank": "NINE",
+            "suit": "CLUBS"
+          }
+        ]
+      },
+      {
+        "name": "Бот 2",
+        "hand": [
+          {
+            "rank": "QUEEN",
+            "suit": "CLUBS"
+          },
+          {
+            "rank": "SIX",
+            "suit": "HEARTS"
+          }
+        ]
+      }
+    ],
+    "stock": [
+      {
+        "rank": "TEN",
+        "suit": "DIAMONDS"
+      },
+      {
+        "rank": "JACK",
+        "suit": "DIAMONDS"
+      },
+      {
+        "rank": "QUEEN",
+        "suit": "DIAMONDS"
+      },
+      {
+        "rank": "SEVEN",
+        "suit": "CLUBS"
+      },
+      {
+        "rank": "EIGHT",
+        "suit": "HEARTS"
+      },
+      {
+        "rank": "KING",
+        "suit": "DIAMONDS"
+      },
+      {
+        "rank": "ACE",
+        "suit": "DIAMONDS"
+      },
+      {
+        "rank": "QUEEN",
+        "suit": "HEARTS"
+      },
+      {
+        "rank": "NINE",
+        "suit": "HEARTS"
+      },
+      {
+        "rank": "NINE",
+        "suit": "DIAMONDS"
+      },
+      {
+        "rank": "ACE",
+        "suit": "SPADES"
+      },
+      {
+        "rank": "KING",
+        "suit": "SPADES"
+      },
+      {
+        "rank": "EIGHT",
+        "suit": "CLUBS"
+      },
+      {
+        "rank": "SIX",
+        "suit": "SPADES"
+      },
+      {
+        "rank": "ACE",
+        "suit": "CLUBS"
+      },
+      {
+        "rank": "JACK",
+        "suit": "SPADES"
+      },
+      {
+        "rank": "SEVEN",
+        "suit": "SPADES"
+      },
+      {
+        "rank": "SIX",
+        "suit": "DIAMONDS"
+      },
+      {
+        "rank": "JACK",
+        "suit": "CLUBS"
+      },
+      {
+        "rank": "SIX",
+        "suit": "CLUBS"
+      },
+      {
+        "rank": "QUEEN",
+        "suit": "SPADES"
+      },
+      {
+        "rank": "ACE",
+        "suit": "HEARTS"
+      }
+    ],
+    "trumpCard": {
+      "rank": "ACE",
+      "suit": "HEARTS"
+    },
+    "table": [
+      {
+        "attack": {
+          "rank": "EIGHT",
+          "suit": "SPADES"
+        },
+        "defense": {
+          "rank": "NINE",
+          "suit": "SPADES"
+        }
+      },
+      {
+        "attack": {
+          "rank": "EIGHT",
+          "suit": "DIAMONDS"
+        },
+        "defense": {
+          "rank": "TEN",
+          "suit": "HEARTS"
+        }
+      },
+      {
+        "attack": {
+          "rank": "TEN",
+          "suit": "CLUBS"
+        },
+        "defense": {
+          "rank": "KING",
+          "suit": "CLUBS"
+        }
+      },
+      {
+        "attack": {
+          "rank": "TEN",
+          "suit": "SPADES"
+        },
+        "defense": {
+          "rank": "JACK",
+          "suit": "HEARTS"
+        }
+      },
+      {
+        "attack": {
+          "rank": "KING",
+          "suit": "HEARTS"
+        }
+      }
+    ],
+    "discardPile": [
+      {
+        "rank": "SEVEN",
+        "suit": "DIAMONDS"
+      },
+      {
+        "rank": "SEVEN",
+        "suit": "HEARTS"
+      }
+    ],
+    "outPlayers": [],
+    "shownTrumps": [],
+    "firstRoundTransferAllowed": false,
+    "attackerIndex": 1,
+    "defenderIndex": 0,
+    "roundLeaderIndex": 0,
+    "attackLimit": 5,
+    "roundNumber": 2,
+    "taking": true,
+    "finished": false,
+    "loserIndex": -1
+  },
+  "events": [
+    {
+      "type": "ATTACK",
+      "playerIndex": 1,
+      "card": {
+        "rank": "SEVEN",
+        "suit": "DIAMONDS"
+      },
+      "pairIndex": 0
+    },
+    {
+      "type": "DEFEND",
+      "playerIndex": 0,
+      "card": {
+        "rank": "SEVEN",
+        "suit": "HEARTS"
+      },
+      "pairIndex": 0
+    },
+    {
+      "type": "BITO",
+      "playerIndex": 0,
+      "pairIndex": -1
+    },
+    {
+      "type": "ATTACK",
+      "playerIndex": 0,
+      "card": {
+        "rank": "EIGHT",
+        "suit": "SPADES"
+      },
+      "pairIndex": 0
+    },
+    {
+      "type": "TRANSFER",
+      "playerIndex": 1,
+      "card": {
+        "rank": "EIGHT",
+        "suit": "DIAMONDS"
+      },
+      "pairIndex": 1
+    },
+    {
+      "type": "DEFEND",
+      "playerIndex": 0,
+      "card": {
+        "rank": "NINE",
+        "suit": "SPADES"
+      },
+      "pairIndex": 0
+    },
+    {
+      "type": "DEFEND",
+      "playerIndex": 0,
+      "card": {
+        "rank": "TEN",
+        "suit": "HEARTS"
+      },
+      "pairIndex": 1
+    },
+    {
+      "type": "ATTACK",
+      "playerIndex": 1,
+      "card": {
+        "rank": "TEN",
+        "suit": "CLUBS"
+      },
+      "pairIndex": 2
+    },
+    {
+      "type": "DEFEND",
+      "playerIndex": 0,
+      "card": {
+        "rank": "KING",
+        "suit": "CLUBS"
+      },
+      "pairIndex": 2
+    },
+    {
+      "type": "ATTACK",
+      "playerIndex": 1,
+      "card": {
+        "rank": "TEN",
+        "suit": "SPADES"
+      },
+      "pairIndex": 3
+    },
+    {
+      "type": "DEFEND",
+      "playerIndex": 0,
+      "card": {
+        "rank": "JACK",
+        "suit": "HEARTS"
+      },
+      "pairIndex": 3
+    },
+    {
+      "type": "ATTACK",
+      "playerIndex": 1,
+      "card": {
+        "rank": "KING",
+        "suit": "HEARTS"
+      },
+      "pairIndex": 4
+    },
+    {
+      "type": "TAKE",
+      "playerIndex": 0,
+      "pairIndex": -1
+    }
+  ]
+}

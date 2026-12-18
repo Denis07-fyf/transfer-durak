@@ -11,7 +11,14 @@ public class BotGame {
     private final GameEngine engine;
     private final List<BotStrategy> strategies;
 
-    /** Создание партии. */
+    /**
+     * Создаёт партию ботов.
+     *
+     * @param playerNames имена игроков
+     * @param strategies стратегии ботов в порядке игроков
+     * @param seed число для перемешивания колоды
+     * @throws IllegalArgumentException если игроки или стратегии заданы неверно
+     */
     public BotGame(List<String> playerNames,
                    List<BotStrategy> strategies, long seed) {
 
@@ -37,17 +44,29 @@ public class BotGame {
         this.strategies = List.copyOf(strategies);
     }
 
-    /** Возвращает состояние игры. */
+    /**
+     * Возвращает состояние игры.
+     *
+     * @return текущее состояние партии
+     */
     public GameState getState() {
         return state;
     }
 
-    /** Возвращает журнал действий. */
+    /**
+     * Возвращает журнал действий.
+     *
+     * @return список событий партии
+     */
     public List<GameEvent> getEvents() {
         return engine.getEvents();
     }
 
-    /** Проведение одного раунда. */
+    /**
+     * Проводит один раунд между ботами.
+     *
+     * @throws IllegalStateException если партия закончилась или бот не смог начать атаку
+     */
     public void playRound() {
 
         if (state.isFinished()) {
@@ -164,7 +183,11 @@ public class BotGame {
         return true;
     }
 
-    /** Проведение полной партии. */
+    /**
+     * Проводит партию до завершения.
+     *
+     * @throws IllegalStateException если игра не завершилась за 1000 раундов
+     */
     public void play() {
 
         int rounds = 0;
